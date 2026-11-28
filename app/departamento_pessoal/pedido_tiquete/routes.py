@@ -1080,7 +1080,7 @@ def atualizar_calculo_cadastro_beneficiario(cadastro_id):
         return redirect(url_for("pedido_tiquete.index", aba="cadastro_beneficiarios"))
 
     valor_fixo = None
-    if tipo_calculo == "FIXO":
+    if tipo_calculo in CALCULOS_COM_FIXO:
         try:
             valor_fixo = _valor_monetario_form("valor_fixo_mensal", "valor fixo mensal")
             if valor_fixo <= 0:
