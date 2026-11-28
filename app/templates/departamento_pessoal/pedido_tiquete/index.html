@@ -461,7 +461,7 @@
                 const check = linha.querySelector(".pedido-colaborador-check");
                 if (!check) return;
                 const calculo = linha.dataset.tipoCalculo || "";
-                const diario = calculo === "DIARIA" || calculo === "CESTA_DIARIA";
+                const diario = calculo === "DIARIA" || calculo === "DIARIA_FIXO" || calculo === "CESTA_DIARIA";
                 const cesta = calculo === "CESTA" || calculo === "CESTA_DIARIA";
                 const fixo = calculo === "FIXO" || calculo === "DIARIA_FIXO";
                 const valorIndividual = Number(linha.dataset.valorFixo || 0);
