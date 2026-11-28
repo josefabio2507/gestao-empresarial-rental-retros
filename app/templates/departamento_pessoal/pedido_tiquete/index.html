@@ -415,7 +415,7 @@
         </div>
         <p class="form-help">Nome, matrícula e CPF vêm do Cadastro de Colaboradores. A forma de cálculo vem do Cadastro de Beneficiários; diária e cesta vêm da tabela de valores vigente na data de crédito. Informe as diárias e o nascimento quando solicitados. Capacidade: {{ limite_beneficiarios }} colaboradores.</p>
         <p class="form-help">Se um colaborador aparecer como “Cálculo não definido”, use o link na linha para definir o cálculo. Para diária ou cesta, também é necessário cadastrar uma tabela vigente para o contrato e a data de crédito.</p>
-        <p id="ticket-aviso-valores" class="form-help" role="status" hidden>Não há valores de diária/cesta vigentes para este contrato e data de crédito. Cadastre a tabela ou selecione um benefício com valor fixo individual ou diário + fixo.</p>
+        <p id="ticket-aviso-valores" class="form-help" role="status" hidden>Não há valores de diária/cesta vigentes para este contrato e data de crédito. Cadastre uma tabela vigente para formas com diária ou cesta; no cálculo somente fixo, informe o valor individual no Cadastro de Beneficiários.</p>
         <div class="table-wrapper"><table><thead><tr><th>Selecionar</th><th>Matrícula</th><th>Colaborador / cálculo</th><th>CPF</th><th>Equipe</th><th>Nascimento</th><th>Diárias</th><th>Valor diária</th><th>Cesta</th><th>Valor fixo</th><th>Valor mensal</th><th>Parcelas</th></tr></thead><tbody>
             {% for colaborador in colaboradores %}
             {% set calculo = calculo_beneficiario_por_colaborador.get(colaborador.id, {}) %}
@@ -470,7 +470,7 @@
                 const valorCesta = cesta && politica ? Number(politica.valor_cesta || 0) : 0;
                 const politicaValida = (!diario || valorDiaria > 0) && (!cesta || valorCesta > 0);
                 const formaValida = !!calculo && (!fixo || valorIndividual > 0);
-                const pronto = formaValida && (fixo || !empresa?.value || politicaValida);
+                const pronto = formaValida && (!(diario || cesta) || !empresa?.value || politicaValida);
                 const bloqueado = check.dataset.bloqueado === "true";
                 check.disabled = bloqueado || !pronto;
                 const linkConfiguracao = linha.querySelector(".pedido-configuracao-link");
