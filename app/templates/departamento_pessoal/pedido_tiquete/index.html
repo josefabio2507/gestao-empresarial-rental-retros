@@ -47,6 +47,8 @@
         <h2 class="section-title">Editar pedido {{ editar_empresa.numero_pedido }}</h2>
         <p>{{ editar_empresa.nome_empresa }} — contrato {{ editar_empresa.numero_contrato }} / {{ editar_empresa.produto }}</p>
         <div class="form-grid">
+            <div class="form-group"><label for="data_competencia_inicio">Data inicial da competência</label><input id="data_competencia_inicio" name="data_competencia_inicio" type="date" value="{{ editar_empresa.data_competencia_inicio.isoformat() if editar_empresa.data_competencia_inicio else '' }}"></div>
+            <div class="form-group"><label for="data_competencia_fim">Data final da competência</label><input id="data_competencia_fim" name="data_competencia_fim" type="date" value="{{ editar_empresa.data_competencia_fim.isoformat() if editar_empresa.data_competencia_fim else '' }}"></div>
             <div class="form-group"><label for="data_credito">Data de crédito solicitada</label><input id="data_credito" name="data_credito" type="date" value="{{ editar_empresa.data_credito.isoformat() }}" required></div>
             <div class="form-group"><label><span>Situação</span><span><input name="ativo" type="checkbox" {% if editar_empresa.ativo %}checked{% endif %}> Pedido ativo</span></label></div>
         </div>
@@ -70,10 +72,12 @@
             <h2 class="section-title">Criar pedido para um contrato</h2>
             <div class="form-grid">
                 <div class="form-group"><label for="contrato_id">Contrato permanente</label><select id="contrato_id" name="contrato_id" required><option value="">Selecione um contrato</option>{% for contrato in contratos_ativos %}<option value="{{ contrato.id }}">{{ contrato.nome_empresa }} — {{ contrato.numero_contrato }} / {{ contrato.produto }}</option>{% endfor %}</select></div>
+                <div class="form-group"><label for="data_competencia_inicio">Data inicial da competência</label><input id="data_competencia_inicio" name="data_competencia_inicio" type="date" required></div>
+                <div class="form-group"><label for="data_competencia_fim">Data final da competência</label><input id="data_competencia_fim" name="data_competencia_fim" type="date" required></div>
                 <div class="form-group"><label for="data_credito">Data de crédito solicitada</label><input id="data_credito" name="data_credito" type="date" required></div>
             </div>
             <button class="btn btn-primary" type="submit">Criar pedido</button>
-            <p class="form-help">Cada nova solicitação usa o contrato permanente selecionado, recebe seu próprio número de pedido e tem uma data de crédito. A antecedência mínima é de 7 dias úteis no primeiro pedido e 3 dias úteis nos seguintes.</p>
+            <p class="form-help">Informe o período de competência coberto pelo pedido e a data de crédito solicitada. A antecedência mínima é de 7 dias úteis no primeiro pedido e 3 dias úteis nos seguintes.</p>
         </form>
         {% endif %}
     {% endif %}
@@ -600,10 +604,10 @@
     <div class="details-card">
         <h2 class="section-title">Pedidos criados por contrato</h2>
         <p>Cada linha é uma solicitação com número e data de crédito próprios, vinculada a um contrato permanente.</p>
-        <div class="table-wrapper"><table><thead><tr><th>Pedido</th><th>Empresa</th><th>CNPJ/CPF</th><th>Contrato</th><th>Produto</th><th>Crédito</th><th>Situação</th>{% if pode_editar %}<th>Ações</th>{% endif %}</tr></thead><tbody>
-        {% for item in empresas %}<tr><td>{{ item.numero_pedido }}</td><td>{{ item.nome_empresa }}</td><td>{{ item.cnpj }}</td><td>{{ item.numero_contrato }}</td><td>{{ item.produto }}</td><td>{{ item.data_credito.strftime('%d/%m/%Y') }}</td><td>{{ 'Ativo' if item.ativo else 'Inativo' }}</td>
+        <div class="table-wrapper"><table><thead><tr><th>Pedido</th><th>Empresa</th><th>CNPJ/CPF</th><th>Contrato</th><th>Produto</th><th>Competência</th><th>Crédito</th><th>Situação</th>{% if pode_editar %}<th>Ações</th>{% endif %}</tr></thead><tbody>
+        {% for item in empresas %}<tr><td>{{ item.numero_pedido }}</td><td>{{ item.nome_empresa }}</td><td>{{ item.cnpj }}</td><td>{{ item.numero_contrato }}</td><td>{{ item.produto }}</td><td>{% if item.data_competencia_inicio and item.data_competencia_fim %}{{ item.data_competencia_inicio.strftime('%d/%m/%Y') }} a {{ item.data_competencia_fim.strftime('%d/%m/%Y') }}{% else %}—{% endif %}</td><td>{{ item.data_credito.strftime('%d/%m/%Y') }}</td><td>{{ 'Ativo' if item.ativo else 'Inativo' }}</td>
         {% if pode_editar %}<td><a class="btn btn-secondary" href="{{ url_for('pedido_tiquete.editar_empresa', empresa_id=item.id) }}">Editar pedido</a><form method="post" action="{{ url_for('pedido_tiquete.alternar_status_empresa', empresa_id=item.id) }}" style="display:inline"><button class="btn btn-secondary" type="submit">{{ 'Inativar pedido' if item.ativo else 'Reativar pedido' }}</button></form></td>{% endif %}</tr>
-        {% else %}<tr><td colspan="{{ 8 if pode_editar else 7 }}">Nenhum pedido criado.</td></tr>{% endfor %}
+        {% else %}<tr><td colspan="{{ 9 if pode_editar else 8 }}">Nenhum pedido criado.</td></tr>{% endfor %}
         </tbody></table></div>
     </div>
     {% if pode_criar and pedidos %}
