@@ -348,11 +348,12 @@
             </select>
         </div>
         <div class="table-wrapper ticket-beneficiarios-lista" role="region" aria-label="Lista de beneficiários cadastrados" tabindex="0"><table>
-            <thead><tr><th>Colaborador</th><th>Matrícula Portal Tícket</th><th>CPF</th><th>Data de Nascimento</th><th>Benefício</th><th>Forma de cálculo</th><th>Valor fixo mensal</th><th>Situação</th>{% if pode_editar %}<th>Ações</th>{% endif %}</tr></thead>
+            <thead><tr><th>Colaborador</th><th>Equipe</th><th>Matrícula Portal Tícket</th><th>CPF</th><th>Data de Nascimento</th><th>Benefício</th><th>Forma de cálculo</th><th>Valor fixo mensal</th><th>Situação</th>{% if pode_editar %}<th>Ações</th>{% endif %}</tr></thead>
             <tbody>
             {% for cadastro in cadastros_beneficiarios %}
                 <tr class="ticket-beneficiarios-linha" data-beneficio="{{ cadastro.tipo_beneficio }}">
                     <td>{{ cadastro.colaborador.nome }} <small>({{ cadastro.colaborador.matricula }})</small></td>
+                    <td>{{ cadastro.colaborador.equipe.nome if cadastro.colaborador.equipe else 'Não informada' }}</td>
                     <td>{{ cadastro.matricula_portal }}</td>
                     <td>{{ formatar_cpf(cadastro.colaborador.cpf) }}</td>
                     <td>{{ cadastro.colaborador.data_nascimento.strftime('%d/%m/%Y') if cadastro.colaborador.data_nascimento else 'Não informada' }}</td>
@@ -363,9 +364,9 @@
                     {% if pode_editar %}<td><a class="btn btn-secondary" href="{{ url_for('pedido_tiquete.index', aba='cadastro_beneficiarios', editar_calculo=cadastro.id) }}">Configurar cálculo</a><form method="post" action="{{ url_for('pedido_tiquete.alternar_status_cadastro_beneficiario', cadastro_id=cadastro.id) }}"><button class="btn btn-secondary" type="submit">{{ 'Inativar' if cadastro.ativo else 'Reativar' }}</button></form></td>{% endif %}
                 </tr>
             {% else %}
-                <tr><td colspan="{{ 9 if pode_editar else 8 }}">Nenhum beneficiário cadastrado.</td></tr>
+                <tr><td colspan="{{ 10 if pode_editar else 9 }}">Nenhum beneficiário cadastrado.</td></tr>
             {% endfor %}
-                <tr id="ticket-beneficiarios-sem-resultado" hidden><td colspan="{{ 9 if pode_editar else 8 }}">Nenhum colaborador cadastrado para este tipo de benefício.</td></tr>
+                <tr id="ticket-beneficiarios-sem-resultado" hidden><td colspan="{{ 10 if pode_editar else 9 }}">Nenhum colaborador cadastrado para este tipo de benefício.</td></tr>
             </tbody>
         </table></div>
         <script>
