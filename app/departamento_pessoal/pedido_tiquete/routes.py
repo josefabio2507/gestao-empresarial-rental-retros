@@ -59,6 +59,11 @@ def _data_form(nome):
     return date.fromisoformat(request.form.get(nome, ""))
 
 
+def _data_form_opcional(nome):
+    valor = request.form.get(nome, "").strip()
+    return date.fromisoformat(valor) if valor else None
+
+
 def _valor_monetario_form(nome, descricao):
     texto = request.form.get(nome, "").strip().replace(",", ".")
     try:
@@ -590,6 +595,10 @@ def criar_empresa():
         if not contrato or not contrato.ativo:
             raise ValueError("Selecione um contrato permanente ativo.")
         data_credito = _data_form("data_credito")
+        data_competencia_inicio = _data_form("data_competencia_inicio")
+        data_competencia_fim = _data_form("data_competencia_fim")
+        if data_competencia_fim < data_competencia_inicio:
+            raise ValueError("A data final da competência deve ser igual ou posterior à data inicial.")
         duplicado = PedidoTicketEmpresa.query.filter_by(
             contrato_id=contrato.id, data_credito=data_credito
         ).first()
@@ -608,6 +617,8 @@ def criar_empresa():
             numero_contrato=contrato.numero_contrato,
             produto=contrato.produto,
             data_credito=data_credito,
+            data_competencia_inicio=data_competencia_inicio,
+            data_competencia_fim=data_competencia_fim,
             ativo=True,
         )
         db.session.add(empresa)
@@ -634,17 +645,29 @@ def editar_empresa(empresa_id):
         return redirect(url_for("pedido_tiquete.index", aba="empresas", editar_empresa=empresa.id))
     try:
         data_credito = _data_form("data_credito")
+        data_competencia_inicio = _data_form_opcional("data_competencia_inicio")
+        data_competencia_fim = _data_form_opcional("data_competencia_fim")
+        if (data_competencia_inicio is None) != (data_competencia_fim is None):
+            raise ValueError("Informe as duas datas do período de competência.")
+        if data_competencia_inicio and data_competencia_fim < data_competencia_inicio:
+            raise ValueError("A data final da competência deve ser igual ou posterior à data inicial.")
         beneficiarios_vinculados = PedidoTicketBeneficiario.query.filter_by(
             numero_pedido=empresa.numero_pedido
         ).first()
-        if data_credito != empresa.data_credito and beneficiarios_vinculados:
-            raise ValueError("A data de crédito não pode ser alterada após incluir beneficiários no pedido.")
+        competencia_alterada = (
+            data_competencia_inicio != empresa.data_competencia_inicio
+            or data_competencia_fim != empresa.data_competencia_fim
+        )
+        if (data_credito != empresa.data_credito or competencia_alterada) and beneficiarios_vinculados:
+            raise ValueError("As datas do pedido não podem ser alteradas após incluir beneficiários.")
         if data_credito != empresa.data_credito:
             outros_pedidos = PedidoTicketEmpresa.query.filter(PedidoTicketEmpresa.id != empresa.id).count()
             prazo_dias = 7 if outros_pedidos == 0 else 3
             if data_credito < _somar_dias_uteis(date.today(), prazo_dias):
                 raise ValueError(f"A data de crédito deve respeitar o prazo mínimo de {prazo_dias} dias úteis.")
         empresa.data_credito = data_credito
+        empresa.data_competencia_inicio = data_competencia_inicio
+        empresa.data_competencia_fim = data_competencia_fim
         empresa.ativo = request.form.get("ativo") == "on"
         db.session.commit()
         flash("Pedido atualizado; o contrato permanente foi mantido.", "success")
