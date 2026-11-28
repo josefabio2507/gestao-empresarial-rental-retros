@@ -34,13 +34,15 @@ pedido_tiquete_bp = Blueprint("pedido_tiquete", __name__)
 PRODUTOS = ("TAE", "TRE", "TKE", "TFE")
 FORMAS_CALCULO = (
     ("DIARIA", "Valor de diária"),
+    ("DIARIA_FIXO", "Valor de diária + valor fixo mensal individual"),
     ("CESTA", "Cesta básica"),
     ("CESTA_DIARIA", "Cesta + diária"),
     ("FIXO", "Valor fixo mensal individual"),
 )
 FORMAS_CALCULO_IDS = {item[0] for item in FORMAS_CALCULO}
-CALCULOS_COM_DIARIA = {"DIARIA", "CESTA_DIARIA"}
+CALCULOS_COM_DIARIA = {"DIARIA", "DIARIA_FIXO", "CESTA_DIARIA"}
 CALCULOS_COM_CESTA = {"CESTA", "CESTA_DIARIA"}
+CALCULOS_COM_FIXO = {"FIXO", "DIARIA_FIXO"}
 LIMITE_BENEFICIARIOS_PEDIDO = 245
 TRANSICOES_HISTORICO = {
     "rascunho": {"cancelado"},
@@ -909,14 +911,14 @@ def criar_pedido_rascunho():
             valor_fixo_aplicado = Decimal("0.00")
             tabela_valor_id = None
 
-            if tipo_calculo == "FIXO":
+            if tipo_calculo in CALCULOS_COM_FIXO:
                 valor_fixo_aplicado = cadastro_beneficio.valor_fixo_mensal or Decimal("0.00")
                 if valor_fixo_aplicado <= 0:
                     raise ValueError(f"Informe o valor fixo mensal individual de {nome} no Cadastro de Beneficiários.")
-            else:
+            if usa_diaria or usa_cesta:
                 if not tabela_valor:
                     raise ValueError(
-                        f"Não há tabela de diária/cesta vigente para o contrato e benefício selecionados."
+                        "Não há tabela de diária/cesta vigente para o contrato e benefício selecionados."
                     )
                 tabela_valor_id = tabela_valor.id
                 if usa_diaria:
@@ -1033,7 +1035,7 @@ def criar_cadastro_beneficiario():
         return redirect(url_for("pedido_tiquete.index", aba="cadastro_beneficiarios"))
 
     valor_fixo = None
-    if tipo_calculo == "FIXO":
+    if tipo_calculo in CALCULOS_COM_FIXO:
         try:
             valor_fixo = _valor_monetario_form("valor_fixo_mensal", "valor fixo mensal")
             if valor_fixo <= 0:
@@ -1078,7 +1080,7 @@ def atualizar_calculo_cadastro_beneficiario(cadastro_id):
         return redirect(url_for("pedido_tiquete.index", aba="cadastro_beneficiarios"))
 
     valor_fixo = None
-    if tipo_calculo == "FIXO":
+    if tipo_calculo in CALCULOS_COM_FIXO:
         try:
             valor_fixo = _valor_monetario_form("valor_fixo_mensal", "valor fixo mensal")
             if valor_fixo <= 0:
