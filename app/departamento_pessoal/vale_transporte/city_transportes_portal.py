@@ -248,23 +248,30 @@ def _primeiro_pedido_historico(page):
     return None
 
 
-def _abrir_processamento(page):
+def _abrir_processamento(page, timeout_ms=20000):
+    # Percorre o menu como no Portal: Pedidos > Importar > Processar.
     try:
-        # Se o submenu já estiver aberto, o item Processar estará visível.
-        _clicar_texto(page, "Processar", "Pedidos > Importar > Processar")
+        _clicar_texto(page, "Importar", "Pedidos > Importar")
     except CityTransportesPortalErro:
+        _clicar_texto(page, "Pedidos", "menu Pedidos")
+        _clicar_texto(page, "Importar", "Pedidos > Importar")
+
+    limite = max(1, timeout_ms // 200)
+    for _ in range(limite):
         try:
-            # Com Pedidos aberto, expande Importar sem recolher o menu lateral.
-            _clicar_texto(page, "Importar", "Pedidos > Importar")
+            _clicar_texto(page, "Processar", "Pedidos > Importar > Processar")
+            break
         except CityTransportesPortalErro:
-            _clicar_texto(page, "Pedidos", "menu Pedidos")
-            _clicar_texto(page, "Importar", "Pedidos > Importar")
-        _clicar_texto(page, "Processar", "Pedidos > Importar > Processar")
+            page.wait_for_timeout(200)
+    else:
+        raise CityTransportesPortalErro(
+            "O menu Importar não apresentou a opção Processar no Portal City."
+        )
+
     if _visivel(page, ("input[type='file']",)) is None:
         raise CityTransportesPortalErro(
             "A tela Pedidos > Importar > Processar não apresentou o campo de arquivo."
         )
-
 
 def _validar_arquivo(conteudo, nome_arquivo):
     nome = str(nome_arquivo or "").strip()
