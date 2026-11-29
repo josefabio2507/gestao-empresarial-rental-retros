@@ -70,6 +70,7 @@ from app.departamento_pessoal.vale_transporte.city_transportes_arquivo import (
 from app.departamento_pessoal.vale_transporte.city_transportes_portal import (
     CityTransportesPortalErro,
     baixar_documento_pedido_city_transportes,
+    baixar_documentos_pedido_city_transportes,
 )
 from app.departamento_pessoal.vale_transporte.city_transportes_integracao import (
     processar_pedido_city_transportes,
@@ -819,6 +820,82 @@ def baixar_documento_city_transportes_rota(pedido_id, tipo_documento):
     except CityTransportesPortalErro as erro:
         flash(str(erro), "danger")
         return redirect(destino)
+
+
+@vale_transporte_bp.route(
+    "/pedidos/<int:pedido_id>/city-transportes/baixar-documentos",
+    methods=["POST"],
+)
+@module_permission_required("departamento_pessoal", "vale_transporte", "exportar")
+def baixar_documentos_city_transportes_rota(pedido_id):
+    pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
+    destino = url_for(
+        "vale_transporte.detalhes_pedido_vale_transporte",
+        pedido_id=pedido_id,
+    )
+    if not pedido:
+        flash("Pedido de Vale Transporte não encontrado.", "warning")
+        return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
+
+    integracao = (
+        ValeTransporteIntegracaoCityTransportes.query
+        .filter_by(pedido_id=pedido.id)
+        .first()
+    )
+    if (
+        not integracao
+        or integracao.status_interno != "PROCESSADO"
+        or not integracao.numero_pedido_portal
+    ):
+        flash("O pedido City ainda não possui documentos confirmados para baixar.", "warning")
+        return redirect(destino)
+
+    try:
+        boleto, relatorio = baixar_documentos_pedido_city_transportes(
+            integracao.numero_pedido_portal,
+            documento=current_app.config.get("CITY_TRANSPORTES_DOCUMENTO", ""),
+            senha=current_app.config.get("CITY_TRANSPORTES_SENHA", ""),
+            portal_url=current_app.config.get(
+                "CITY_TRANSPORTES_PORTAL_URL",
+                "https://webclient.citymais.com.br/wfm_Home.aspx",
+            ),
+            headless=current_app.config.get("CITY_TRANSPORTES_HEADLESS", True),
+            timeout_ms=current_app.config.get("CITY_TRANSPORTES_TIMEOUT_MS", 30000),
+            executable_path=(
+                current_app.config.get("CITY_TRANSPORTES_BROWSER_EXECUTABLE_PATH") or None
+            ),
+        )
+        pacote = BytesIO()
+        with zipfile.ZipFile(pacote, "w", compression=zipfile.ZIP_DEFLATED) as arquivo_zip:
+            boleto_nome = (
+                f"BOLETO_CITY_TRANSPORTES_{integracao.numero_pedido_portal}.pdf"
+                if boleto.mime_type == "application/pdf"
+                else boleto.nome_arquivo
+            )
+            relatorio_nome = (
+                f"RELATORIO_CITY_TRANSPORTES_{integracao.numero_pedido_portal}.pdf"
+                if relatorio.mime_type == "application/pdf"
+                else relatorio.nome_arquivo
+            )
+            arquivo_zip.writestr(boleto_nome, boleto.conteudo)
+            arquivo_zip.writestr(relatorio_nome, relatorio.conteudo)
+        pacote.seek(0)
+        registrar_log(
+            "vale_transporte_city_documentos_baixados",
+            f"Boleto e relatório City preparados para download. Pedido local: {pedido.id}; "
+            f"pedido portal: {integracao.numero_pedido_portal}.",
+        )
+        return send_file(
+            pacote,
+            mimetype="application/zip",
+            as_attachment=True,
+            download_name=(
+                f"DOCUMENTOS_CITY_TRANSPORTES_{integracao.numero_pedido_portal}.zip"
+            ),
+        )
+    except CityTransportesPortalErro as erro:
+        flash(str(erro), "danger")
+    return redirect(destino)
 
 
 @vale_transporte_bp.route("/pedidos/<int:pedido_id>/city-transportes/arquivo")
