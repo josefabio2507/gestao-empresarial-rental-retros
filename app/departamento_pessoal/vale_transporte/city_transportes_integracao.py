@@ -110,7 +110,6 @@ def processar_pedido_city_transportes(pedido_id, *, criado_por_id=None, config=N
             validacao.valor_total_creditos,
             documento=documento,
             senha=senha,
-            tipo_documento=config.get("CITY_TRANSPORTES_TIPO_DOCUMENTO", "CNPJ"),
             portal_url=config.get(
                 "CITY_TRANSPORTES_PORTAL_URL",
                 "https://webclient.citymais.com.br/wfm_Home.aspx",
