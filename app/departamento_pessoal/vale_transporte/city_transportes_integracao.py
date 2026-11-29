@@ -87,6 +87,7 @@ def processar_pedido_city_transportes(pedido_id, *, criado_por_id=None, config=N
             "Já existe uma tentativa de envio registrada para este pedido City."
         ) from erro
 
+    integracao_id = integracao.id
     try:
         envio = enviar_arquivo_city_transportes(
             conteudo,
@@ -122,7 +123,7 @@ def processar_pedido_city_transportes(pedido_id, *, criado_por_id=None, config=N
         integracao.erro_mensagem = str(erro)
     except Exception as erro:
         db.session.rollback()
-        integracao = db.session.get(ValeTransporteIntegracaoCityTransportes, integracao.id)
+        integracao = db.session.get(ValeTransporteIntegracaoCityTransportes, integracao_id)
         integracao.status_interno = "ENVIO_INCERTO"
         integracao.erro_mensagem = (
             "Não foi possível confirmar se o Portal City criou o pedido. "
