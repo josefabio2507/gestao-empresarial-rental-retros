@@ -1829,8 +1829,8 @@ class ValeTransporteIntegracaoCityTransportes(db.Model):
     hash_arquivo = db.Column(db.String(64), nullable=False)
     quantidade_colaboradores = db.Column(db.Integer, nullable=False)
     valor_creditos = db.Column(db.Numeric(12, 2), nullable=False)
-    status_interno = db.Column(db.String(30), nullable=False, index=True)
-    numero_pedido_portal = db.Column(db.String(30), nullable=True, index=True)
+    status_interno = db.Column(db.String(30), nullable=False)
+    numero_pedido_portal = db.Column(db.String(30), nullable=True)
     status_portal = db.Column(db.String(100), nullable=True)
     comentario_portal = db.Column(db.Text, nullable=True)
     erro_mensagem = db.Column(db.Text, nullable=True)
@@ -1847,6 +1847,8 @@ class ValeTransporteIntegracaoCityTransportes(db.Model):
 
     __table_args__ = (
         db.UniqueConstraint("pedido_id", name="uq_vt_city_integracao_pedido"),
+        db.Index("ix_vt_city_status", "status_interno"),
+        db.Index("ix_vt_city_numero_portal", "numero_pedido_portal"),
         db.CheckConstraint(
             "status_interno in ('ENVIANDO', 'PROCESSADO', 'ERRO_ENVIO', 'ENVIO_INCERTO')",
             name="ck_vt_city_integracao_status",
