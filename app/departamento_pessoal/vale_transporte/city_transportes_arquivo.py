@@ -189,9 +189,10 @@ def validar_pedido_city_transportes(pedido):
         total_itens += valor_item
 
     if not grupos:
-        resultado.erros.append(
-            "O pedido não possui colaboradores da City Transportes com valor a receber maior que R$ 0,00."
-        )
+        if not resultado.erros:
+            resultado.erros.append(
+                "O pedido não possui colaboradores da City Transportes com valor a receber maior que R$ 0,00."
+            )
         return resultado
 
     for cpf, grupo in grupos.items():
