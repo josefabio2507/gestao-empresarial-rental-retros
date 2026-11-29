@@ -250,10 +250,15 @@ def _primeiro_pedido_historico(page):
 
 def _abrir_processamento(page):
     try:
+        # Se o submenu já estiver aberto, o item Processar estará visível.
         _clicar_texto(page, "Processar", "Pedidos > Importar > Processar")
     except CityTransportesPortalErro:
-        _clicar_texto(page, "Pedidos", "menu Pedidos")
-        _clicar_texto(page, "Importar", "Pedidos > Importar")
+        try:
+            # Com Pedidos aberto, expande Importar sem recolher o menu lateral.
+            _clicar_texto(page, "Importar", "Pedidos > Importar")
+        except CityTransportesPortalErro:
+            _clicar_texto(page, "Pedidos", "menu Pedidos")
+            _clicar_texto(page, "Importar", "Pedidos > Importar")
         _clicar_texto(page, "Processar", "Pedidos > Importar > Processar")
     if _visivel(page, ("input[type='file']",)) is None:
         raise CityTransportesPortalErro(
