@@ -117,9 +117,18 @@
         {% endif %}
 
         <div class="page-actions">
-            <form class="inline-form" method="post" action="{{ url_for('vale_transporte.validar_arquivo_br_mobilidade_rota', pedido_id=pedido.id) }}">
-                <button class="btn btn-secondary" type="submit">Validar arquivo</button>
-            </form>
+            {% if pode_preparar_br_mobilidade and automacao_br_mobilidade_disponivel and validacao_br_mobilidade.valido %}
+                <form class="inline-form" method="post" action="{{ url_for('vale_transporte.validar_arquivo_br_mobilidade_rota', pedido_id=pedido.id) }}">
+                    <input type="hidden" name="enviar_portal" value="1">
+                    <label for="data_liberacao_envio">Data de liberação da recarga</label>
+                    <input id="data_liberacao_envio" name="data_liberacao" type="date" required>
+                    <button class="btn btn-primary" type="submit">Validar e enviar ao Portal</button>
+                </form>
+            {% else %}
+                <form class="inline-form" method="post" action="{{ url_for('vale_transporte.validar_arquivo_br_mobilidade_rota', pedido_id=pedido.id) }}">
+                    <button class="btn btn-secondary" type="submit">Validar arquivo</button>
+                </form>
+            {% endif %}
             {% if pode_exportar and validacao_br_mobilidade.valido %}
                 <a class="btn btn-primary" href="{{ url_for('vale_transporte.baixar_arquivo_br_mobilidade', pedido_id=pedido.id) }}">
                     Gerar arquivo 0200
@@ -130,21 +139,8 @@
 
     <div class="details-card">
         <h2>Integração com o Portal BR Mobilidade</h2>
-        <p><strong>Ambiente:</strong> {{ ambiente_br_mobilidade|capitalize }} · A criação manual não finaliza nem paga pedidos.</p>
-        <p>Para definir a data de liberação, use <strong>Pedidos &gt; Incluir</strong> no Portal BR Mobilidade. O upload do arquivo 0200 não transmite essa data e não será usado para novos pedidos com data planejada.</p>
-
-        {% if pode_preparar_br_mobilidade and validacao_br_mobilidade.valido %}
-            <form method="post" action="{{ url_for('vale_transporte.preparar_pedido_br_mobilidade_manual', pedido_id=pedido.id) }}">
-                <div class="form-group">
-                    <label for="data_liberacao">Data planejada de liberação da recarga</label>
-                    <input id="data_liberacao" name="data_liberacao" type="date" required>
-                    <p>Esta preparação salva a data no sistema, mas não cria o pedido no portal. No Passo 3 do portal, informe a mesma data.</p>
-                </div>
-                <button class="btn btn-primary" type="submit">
-                    Preparar criação manual
-                </button>
-            </form>
-        {% endif %}
+        <p><strong>Ambiente:</strong> {{ ambiente_br_mobilidade|capitalize }} · O envio automático prepara o pedido no Portal, mas não o finaliza nem autoriza pagamento.</p>
+        <p>A data de liberação é obrigatória e será preenchida no Passo 3 do Portal. Após o envio, o sistema confere os valores e aguarda autorização explícita para finalizar o pedido.</p>
 
         {% for integracao in pedido.integracoes_br_mobilidade %}
             {% if integracao.status_interno == 'AGUARDANDO_CRIACAO_MANUAL' %}
