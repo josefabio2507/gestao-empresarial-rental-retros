@@ -205,7 +205,7 @@ def _valor_monetario(texto):
 
 
 def _primeiro_pedido_historico(page, numero_desejado=None):
-    numero_desejado = re.sub(r"\\D", "", str(numero_desejado or ""))
+    numero_desejado = re.sub(r"\D", "", str(numero_desejado or ""))
     for contexto in _contextos(page):
         try:
             tabelas = contexto.locator("table")
@@ -263,7 +263,7 @@ def consultar_pedido_city_transportes(
     playwright_factory=None,
 ):
     """Consulta o Histórico da City e retorna apenas o pedido informado, sem enviar arquivo."""
-    numero_pedido = re.sub(r"\\D", "", str(numero_pedido or ""))
+    numero_pedido = re.sub(r"\D", "", str(numero_pedido or ""))
     if not numero_pedido:
         raise CityTransportesPortalErro("Informe o número do pedido do Portal City.")
     if not str(documento or "").strip() or not senha:
