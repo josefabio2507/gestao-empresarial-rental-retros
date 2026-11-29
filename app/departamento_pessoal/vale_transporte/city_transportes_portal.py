@@ -428,6 +428,8 @@ def enviar_arquivo_city_transportes(
                 )
             envio_iniciado = True
             botao_processar.click()
+            # O Portal City pode levar até 30 segundos para registrar o pedido.
+            page.wait_for_timeout(30_000)
 
             valor_esperado = Decimal(str(valor_esperado)).quantize(Decimal("0.01"))
             data_hoje = datetime.now(FUSO_BRASIL).date()
