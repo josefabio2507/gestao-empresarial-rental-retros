@@ -371,6 +371,28 @@ def validar_arquivo_br_mobilidade_rota(pedido_id):
             url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
         )
 
+    if not _pode("criar"):
+        flash(
+            "Arquivo válido. Você não tem permissão para enviá-lo ao Portal BR Mobilidade.",
+            "success",
+        )
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+    if not current_app.config.get("BR_MOBILIDADE_INTEGRACAO_ATIVA"):
+        flash("A integração automática com a BR Mobilidade não está ativa neste ambiente.", "danger")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+    if not (
+        current_app.config.get("BR_MOBILIDADE_LOGIN")
+        and current_app.config.get("BR_MOBILIDADE_SENHA")
+    ):
+        flash("Configure as credenciais do Portal BR Mobilidade no environment do Render antes de enviar.", "danger")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
     integracao = None
     try:
         integracao = preparar_integracao_br_mobilidade(
