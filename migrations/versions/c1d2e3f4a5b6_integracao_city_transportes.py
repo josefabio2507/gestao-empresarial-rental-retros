@@ -39,12 +39,12 @@ def upgrade():
         ),
     )
     op.create_index(
-        "ix_vale_transporte_integracoes_city_transportes_status_interno",
+        "ix_vt_city_status",
         "vale_transporte_integracoes_city_transportes",
         ["status_interno"],
     )
     op.create_index(
-        "ix_vale_transporte_integracoes_city_transportes_numero_pedido_portal",
+        "ix_vt_city_numero_portal",
         "vale_transporte_integracoes_city_transportes",
         ["numero_pedido_portal"],
     )
