@@ -346,7 +346,7 @@ def detalhes_pedido_vale_transporte(pedido_id):
 
 
 @vale_transporte_bp.route("/pedidos/<int:pedido_id>/br-mobilidade/validar", methods=["POST"])
-@module_permission_required("departamento_pessoal", "vale_transporte", "criar")
+@module_permission_required("departamento_pessoal", "vale_transporte", "visualizar")
 def validar_arquivo_br_mobilidade_rota(pedido_id):
     pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
     if not pedido:
