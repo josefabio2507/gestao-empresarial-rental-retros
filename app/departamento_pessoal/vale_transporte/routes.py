@@ -346,23 +346,56 @@ def detalhes_pedido_vale_transporte(pedido_id):
 
 
 @vale_transporte_bp.route("/pedidos/<int:pedido_id>/br-mobilidade/validar", methods=["POST"])
-@module_permission_required("departamento_pessoal", "vale_transporte", "visualizar")
+@module_permission_required("departamento_pessoal", "vale_transporte", "criar")
 def validar_arquivo_br_mobilidade_rota(pedido_id):
     pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
     if not pedido:
         flash("Pedido de Vale Transporte não encontrado.", "warning")
         return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
 
-    resultado = validar_pedido_br_mobilidade(pedido)
-    if resultado.valido:
+    try:
+        data_liberacao = datetime.strptime(
+            request.form.get("data_liberacao", "").strip(), "%Y-%m-%d"
+        ).date()
+    except ValueError:
+        flash("Informe a data de liberação da recarga antes de enviar ao Portal BR Mobilidade.", "danger")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    validacao = validar_pedido_br_mobilidade(pedido)
+    if not validacao.valido:
+        for erro in validacao.erros:
+            flash(erro, "danger")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    integracao = None
+    try:
+        integracao = preparar_integracao_br_mobilidade(
+            pedido,
+            data_liberacao=data_liberacao,
+            criado_por_id=current_user.id if current_user.is_authenticated else None,
+            modo_manual=True,
+        )
+        resumo = executar_pedido_manual_br_mobilidade_com_config(
+            validacao.registros,
+            data_liberacao,
+            current_app.config,
+            autorizar_finalizacao=False,
+        )
+        integracao, _ = preparar_conferencia_finalizacao(integracao.id, resumo)
+        registrar_log(
+            "vale_transporte_br_mobilidade_envio_preparado",
+            f"Pedido enviado ao Portal BR Mobilidade para conferência. Pedido local: {pedido.id}. Integração: {integracao.id}.",
+        )
         flash(
-            f"Arquivo BR Mobilidade válido: {resultado.quantidade_colaboradores} "
-            f"colaborador(es), total de {formatar_moeda_brl(resultado.valor_total_creditos)}.",
+            "Pedido enviado ao Portal BR Mobilidade e conferido. Revise os valores antes de autorizar a finalização.",
             "success",
         )
-    else:
-        for erro in resultado.erros:
-            flash(erro, "danger")
+    except (ValueError, BRMobilidadePortalErro) as erro:
+        flash(str(erro), "danger")
 
     return redirect(
         url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
