@@ -204,7 +204,8 @@ def _valor_monetario(texto):
         ) from erro
 
 
-def _primeiro_pedido_historico(page):
+def _primeiro_pedido_historico(page, numero_desejado=None):
+    numero_desejado = re.sub(r"\\D", "", str(numero_desejado or ""))
     for contexto in _contextos(page):
         try:
             tabelas = contexto.locator("table")
@@ -229,6 +230,8 @@ def _primeiro_pedido_historico(page):
                     numero = re.sub(r"\D", "", celulas.nth(0).inner_text())
                     if not numero:
                         continue
+                    if numero_desejado and numero != numero_desejado:
+                        continue
                     data_texto = celulas.nth(1).inner_text().strip()
                     try:
                         data_pedido = datetime.strptime(data_texto, "%d/%m/%Y").date()
@@ -246,6 +249,61 @@ def _primeiro_pedido_historico(page):
         except Exception:
             continue
     return None
+
+
+def consultar_pedido_city_transportes(
+    numero_pedido,
+    *,
+    documento,
+    senha,
+    portal_url=PORTAL_URL_PADRAO,
+    headless=True,
+    timeout_ms=20000,
+    executable_path=None,
+    playwright_factory=None,
+):
+    """Consulta o Histórico da City e retorna apenas o pedido informado, sem enviar arquivo."""
+    numero_pedido = re.sub(r"\\D", "", str(numero_pedido or ""))
+    if not numero_pedido:
+        raise CityTransportesPortalErro("Informe o número do pedido do Portal City.")
+    if not str(documento or "").strip() or not senha:
+        raise CityTransportesPortalErro(
+            "As credenciais do Portal City não estão configuradas no Render."
+        )
+    if playwright_factory is None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as erro:
+            raise CityTransportesPortalErro(
+                "Playwright não está instalado no ambiente da aplicação."
+            ) from erro
+        playwright_factory = sync_playwright
+
+    navegador = None
+    try:
+        with playwright_factory() as playwright:
+            opcoes = {"headless": bool(headless)}
+            if executable_path:
+                opcoes["executable_path"] = executable_path
+            navegador = playwright.chromium.launch(**opcoes)
+            contexto = navegador.new_context(ignore_https_errors=True)
+            page = contexto.new_page()
+            page.set_default_timeout(timeout_ms)
+            _autenticar(page, documento, senha, portal_url, timeout_ms)
+            _abrir_historico(page, timeout_ms)
+            return _primeiro_pedido_historico(page, numero_pedido)
+    except CityTransportesPortalErro:
+        raise
+    except Exception as erro:
+        raise CityTransportesPortalErro(
+            "Falha ao consultar o Histórico de Pedidos do Portal City."
+        ) from erro
+    finally:
+        if navegador is not None:
+            try:
+                navegador.close()
+            except Exception:
+                pass
 
 
 def _abrir_processamento(page, timeout_ms=20000):
