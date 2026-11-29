@@ -615,10 +615,23 @@
         {% else %}<tr><td colspan="{{ 6 if pode_editar else 5 }}">Nenhum contrato permanente cadastrado.</td></tr>{% endfor %}
         </tbody></table></div>
     </div>
+    <style>
+        .pedido-ticket-pedidos-lista {
+            max-height: min(60rem, 75vh);
+            overflow: auto;
+            overscroll-behavior: contain;
+        }
+        .pedido-ticket-pedidos-lista thead th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: #fff;
+        }
+    </style>
     <div class="details-card">
         <h2 class="section-title">Pedidos criados por contrato</h2>
         <p>Cada linha é uma solicitação com número e data de crédito próprios, vinculada a um contrato permanente.</p>
-        <div class="table-wrapper"><table><thead><tr><th>Pedido</th><th>Empresa</th><th>CNPJ/CPF</th><th>Contrato</th><th>Produto</th><th>Competência</th><th>Crédito</th><th>Situação</th>{% if pode_editar %}<th>Ações</th>{% endif %}</tr></thead><tbody>
+        <div class="table-wrapper pedido-ticket-pedidos-lista" role="region" aria-label="Lista de pedidos criados por contrato" tabindex="0"><table><thead><tr><th>Pedido</th><th>Empresa</th><th>CNPJ/CPF</th><th>Contrato</th><th>Produto</th><th>Competência</th><th>Crédito</th><th>Situação</th>{% if pode_editar %}<th>Ações</th>{% endif %}</tr></thead><tbody>
         {% for item in empresas %}<tr><td>{{ item.numero_pedido }}</td><td>{{ item.nome_empresa }}</td><td>{{ item.cnpj }}</td><td>{{ item.numero_contrato }}</td><td>{{ item.produto }}</td><td>{% if item.data_competencia_inicio and item.data_competencia_fim %}{{ item.data_competencia_inicio.strftime('%d/%m/%Y') }} a {{ item.data_competencia_fim.strftime('%d/%m/%Y') }}{% else %}—{% endif %}</td><td>{{ item.data_credito.strftime('%d/%m/%Y') }}</td><td>{{ 'Ativo' if item.ativo else 'Inativo' }}</td>
         {% if pode_editar %}<td><a class="btn btn-secondary" href="{{ url_for('pedido_tiquete.editar_empresa', empresa_id=item.id) }}">Editar pedido</a><form method="post" action="{{ url_for('pedido_tiquete.alternar_status_empresa', empresa_id=item.id) }}" style="display:inline"><button class="btn btn-secondary" type="submit">{{ 'Inativar pedido' if item.ativo else 'Reativar pedido' }}</button></form></td>{% endif %}</tr>
         {% else %}<tr><td colspan="{{ 9 if pode_editar else 8 }}">Nenhum pedido criado.</td></tr>{% endfor %}
