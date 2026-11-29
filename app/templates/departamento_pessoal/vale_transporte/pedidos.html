@@ -220,7 +220,12 @@
                             <tr class="vt-pedido-item" data-tarifa="{{ item.tarifa_diaria }}">
                                 <td class="col-nowrap">{{ item.competencia }}</td>
                                 <td class="col-nowrap">{{ item.matricula }}</td>
-                                <td>{{ item.nome_colaborador }}</td>
+                                <td>
+                                    {{ item.nome_colaborador }}
+                                    {% for periodo_ferias in item.ferias_periodos %}
+                                        <br><strong style="color: #b42318;">EM FÉRIAS: {{ periodo_ferias }}</strong>
+                                    {% endfor %}
+                                </td>
                                 <td>{{ item.equipe }}</td>
                                 <td>{{ item.empresa_transporte }}</td>
                                 <td>{{ item.forma_pagamento }}</td>
