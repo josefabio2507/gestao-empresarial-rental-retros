@@ -1030,6 +1030,7 @@ def criar_pedido_vale_transporte(
         ]
 
 
+    forma_pagamento = normalizar_filtro_opcional(forma_pagamento)
     empresa_transporte = normalizar_filtro_opcional(empresa_transporte)
     ajustes_itens = ajustes_itens or {}
 
