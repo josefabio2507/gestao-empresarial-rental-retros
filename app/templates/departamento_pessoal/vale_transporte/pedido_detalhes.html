@@ -382,10 +382,15 @@
             </div>
         {% endif %}
         <div class="page-actions">
-            {% if pode_criar and validacao_city_transportes.valido %}
+            {% if pode_criar and validacao_city_transportes.valido and (
+                not integracao_city_transportes
+                or integracao_city_transportes.status_interno != 'PROCESSADO'
+            ) %}
                 <form method="post" action="{{ url_for('vale_transporte.validar_arquivo_city_transportes_rota', pedido_id=pedido.id) }}">
                     <button class="btn btn-primary" type="submit">
-                        {% if envio_city_transportes_disponivel %}
+                        {% if integracao_city_transportes and integracao_city_transportes.status_interno in ['ENVIANDO', 'ENVIO_INCERTO'] %}
+                            Atualizar situação da tentativa (sem reenviar)
+                        {% elif envio_city_transportes_disponivel %}
                             Validar arquivo e enviar ao Portal City
                         {% else %}
                             Validar arquivo

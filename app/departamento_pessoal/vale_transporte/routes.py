@@ -697,7 +697,6 @@ def liberar_reenvio_city_transportes_rota(pedido_id):
     )
     integracao.numero_pedido_portal = None
     integracao.status_portal = None
-    integracao.atualizado_em = datetime.now()
     db.session.commit()
     registrar_log(
         "vale_transporte_city_reenvio_liberado",
