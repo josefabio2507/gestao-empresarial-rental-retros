@@ -268,10 +268,16 @@ def _abrir_processamento(page, timeout_ms=20000):
             "O menu Importar não apresentou a opção Processar no Portal City."
         )
 
-    if _visivel(page, ("input[type='file']",)) is None:
-        raise CityTransportesPortalErro(
-            "A tela Pedidos > Importar > Processar não apresentou o campo de arquivo."
-        )
+    # O Portal navega dentro da página e pode levar alguns instantes para
+    # renderizar o controle de upload depois do clique em Processar.
+    for _ in range(limite):
+        campo_arquivo = _visivel(page, ("input[type='file']",))
+        if campo_arquivo is not None:
+            return campo_arquivo
+        page.wait_for_timeout(200)
+    raise CityTransportesPortalErro(
+        "A tela Pedidos > Importar > Processar não apresentou o campo de arquivo."
+    )
 
 def _validar_arquivo(conteudo, nome_arquivo):
     nome = str(nome_arquivo or "").strip()
@@ -337,8 +343,7 @@ def enviar_arquivo_city_transportes(
             _abrir_historico(page, timeout_ms)
             pedido_anterior = _primeiro_pedido_historico(page)
 
-            _abrir_processamento(page)
-            campo_arquivo = _visivel(page, ("input[type='file']",))
+            campo_arquivo = _abrir_processamento(page, timeout_ms)
             campo_arquivo.set_input_files(
                 {
                     "name": nome_arquivo,
@@ -346,17 +351,22 @@ def enviar_arquivo_city_transportes(
                     "buffer": bytes(conteudo),
                 }
             )
-            botao_processar = _visivel(
-                page,
-                (
-                    "input[type='submit'][value*='Processar' i]",
-                    "button:has-text('Processar')",
-                    "input[type='button'][value*='Processar' i]",
-                ),
+            seletores_botao_processar = (
+                "input[type='submit'][value*='Processar' i]",
+                "input[type='button'][value*='Processar' i]",
+                "input[value*='Processar' i]",
+                "button:has-text('Processar')",
+                "[role='button']:has-text('Processar')",
             )
+            botao_processar = None
+            for _ in range(max(1, timeout_ms // 200)):
+                botao_processar = _visivel(page, seletores_botao_processar)
+                if botao_processar is not None:
+                    break
+                page.wait_for_timeout(200)
             if botao_processar is None:
                 raise CityTransportesPortalErro(
-                    "Não foi possível localizar o botão Processar no Portal City."
+                    "Não foi possível localizar o botão Processar na tela de importação do Portal City."
                 )
             envio_iniciado = True
             botao_processar.click()
