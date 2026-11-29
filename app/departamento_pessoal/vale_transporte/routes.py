@@ -323,6 +323,7 @@ def detalhes_pedido_vale_transporte(pedido_id):
         formatar_moeda_brl=formatar_moeda_brl,
         formatar_data_brl=formatar_data_brl,
         pode_excluir=_pode("excluir"),
+        pode_editar=_pode("editar"),
         pedido_pode_cancelar=pedido_vale_transporte_pode_ser_cancelado,
         validacao_br_mobilidade=validacao_br_mobilidade,
         validacao_city_transportes=validacao_city_transportes,
@@ -474,11 +475,11 @@ def baixar_arquivo_br_mobilidade(pedido_id):
 
 
 @vale_transporte_bp.route(
-    "/pedidos/<int:pedido_id>/city-transportes/itens/<int:item_id>/design",
+    "/pedidos/<int:pedido_id>/city-transportes/design",
     methods=["POST"],
 )
 @module_permission_required("departamento_pessoal", "vale_transporte", "editar")
-def atualizar_design_cartao_city_pedido(pedido_id, item_id):
+def atualizar_design_cartao_city_pedido(pedido_id):
     pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
     if not pedido:
         flash("Pedido de Vale Transporte não encontrado.", "warning")
@@ -489,14 +490,20 @@ def atualizar_design_cartao_city_pedido(pedido_id, item_id):
             url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
         )
 
-    item = next((registro for registro in pedido.itens if registro.id == item_id), None)
-    if (
-        not item
-        or not item.ativo
-        or item.forma_pagamento != "cartao_transporte"
-        or resolver_operadora_pedido(pedido).codigo != CITY_TRANSPORTES
-    ):
-        flash("Item City Transportes não encontrado neste pedido.", "warning")
+    operadora = resolver_operadora_pedido(pedido)
+    if not operadora or operadora.codigo != CITY_TRANSPORTES:
+        flash("Este pedido não pertence à City Transportes.", "warning")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    itens_city = [
+        item
+        for item in pedido.itens
+        if item.ativo and item.forma_pagamento == "cartao_transporte"
+    ]
+    if not itens_city:
+        flash("Este pedido não possui colaboradores City Transportes com cartão.", "warning")
         return redirect(
             url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
         )
@@ -508,22 +515,30 @@ def atualizar_design_cartao_city_pedido(pedido_id, item_id):
             url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
         )
 
-    item.city_design_cartao_snapshot = design
-    vinculo = ValeTransporteColaboradorLinha.query.filter_by(
-        colaborador_id=item.colaborador_id,
-        linha_onibus_id=item.linha_onibus_id,
-    ).first()
-    if vinculo:
-        vinculo.city_design_cartao = design
+    vinculos_atualizados = set()
+    for item in itens_city:
+        item.city_design_cartao_snapshot = design
+        if item.colaborador_id and item.linha_onibus_id:
+            vinculos = ValeTransporteColaboradorLinha.query.filter_by(
+                colaborador_id=item.colaborador_id,
+                linha_onibus_id=item.linha_onibus_id,
+            ).all()
+            for vinculo in vinculos:
+                vinculo.city_design_cartao = design
+                vinculos_atualizados.add(vinculo.id)
 
     db.session.commit()
     registrar_log(
         "vale_transporte_city_design_atualizado",
-        f"Design City atualizado para o item {item.id} do pedido {pedido.id}.",
+        f"Design City atualizado em {len(itens_city)} item(ns) do pedido {pedido.id}.",
     )
     flash(
-        "Design atualizado neste pedido"
-        + (" e no vínculo do colaborador para próximos pedidos." if vinculo else "."),
+        f"Design {design} aplicado a {len(itens_city)} colaborador(es) City deste pedido."
+        + (
+            " Também foi salvo nos vínculos para os próximos pedidos."
+            if vinculos_atualizados
+            else ""
+        ),
         "success",
     )
     return redirect(
