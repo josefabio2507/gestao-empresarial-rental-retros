@@ -87,6 +87,24 @@ def _preencher(page, seletores, valor, descricao):
     alvo.fill(str(valor))
 
 
+def _fechar_aviso_status_cartoes(page):
+    """Fecha o aviso inicial do Portal City, quando exibido após o login."""
+    for contexto in _contextos(page):
+        try:
+            titulo = contexto.get_by_text("Status dos cartões", exact=False)
+            if not any(titulo.nth(i).is_visible() for i in range(titulo.count())):
+                continue
+            fechar = contexto.get_by_text("Fechar", exact=True)
+            for indice in range(fechar.count()):
+                alvo = fechar.nth(indice)
+                if alvo.is_visible():
+                    alvo.click()
+                    return True
+        except Exception:
+            continue
+    return False
+
+
 def _autenticar(page, documento, senha, portal_url, timeout_ms):
     page.set_default_timeout(timeout_ms)
     page.goto(portal_url, wait_until="domcontentloaded")
@@ -127,12 +145,21 @@ def _autenticar(page, documento, senha, portal_url, timeout_ms):
         _clicar_texto(page, "OK", "o botão OK")
     limite = max(1, timeout_ms // 200)
     for _ in range(limite):
+        _fechar_aviso_status_cartoes(page)
+        menu_visivel = False
         for contexto in _contextos(page):
             try:
                 if contexto.get_by_text("Pedidos", exact=True).first.is_visible():
-                    return
+                    menu_visivel = True
+                    break
             except Exception:
                 continue
+        if menu_visivel:
+            # Aguarda avisos carregados logo após a tela principal do Portal.
+            page.wait_for_timeout(750)
+            if _fechar_aviso_status_cartoes(page):
+                continue
+            return
         page.wait_for_timeout(200)
     raise CityTransportesPortalErro(
         "O login no Portal City não foi confirmado. Confira o Nº Doc e Senha."
