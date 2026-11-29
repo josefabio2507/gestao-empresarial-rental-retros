@@ -8,6 +8,7 @@ from app.extensions import db
 from app.models import (
     Colaborador,
     Equipe,
+    FeriasColaborador,
     LinhaOnibus,
     ValeTransporteColaboradorLinha,
     ValeTransportePedido,
@@ -826,6 +827,27 @@ def montar_previa_pedido_vale_transporte(
         colaboradores_manuais_ids=colaboradores_manuais_ids,
     )
 
+    colaboradores_ids = {vinculo.colaborador_id for vinculo in vinculos}
+    ferias_por_colaborador = {}
+    if colaboradores_ids:
+        registros_ferias = (
+            FeriasColaborador.query
+            .filter(
+                FeriasColaborador.colaborador_id.in_(colaboradores_ids),
+                FeriasColaborador.status != "cancelada",
+                FeriasColaborador.aprovacao_status != "reprovada",
+                FeriasColaborador.inicio_ferias <= data_fim,
+                FeriasColaborador.fim_ferias >= data_inicio,
+            )
+            .order_by(FeriasColaborador.inicio_ferias.asc())
+            .all()
+        )
+        for ferias in registros_ferias:
+            ferias_por_colaborador.setdefault(ferias.colaborador_id, []).append(
+                f"{ferias.inicio_ferias.strftime('%d/%m/%Y')} a "
+                f"{ferias.fim_ferias.strftime('%d/%m/%Y')}"
+            )
+
     itens = []
     for vinculo in vinculos:
         linha = vinculo.linha_onibus
@@ -838,6 +860,7 @@ def montar_previa_pedido_vale_transporte(
             "competencia": competencia,
             "matricula": colaborador.matricula,
             "nome_colaborador": colaborador.nome,
+            "ferias_periodos": ferias_por_colaborador.get(colaborador.id, []),
             "equipe": colaborador.equipe.nome if colaborador.equipe else "-",
             "empresa_transporte": linha.empresa_transporte,
             "forma_pagamento": TIPOS_PAGAMENTO.get(vinculo.tipo_pagamento, vinculo.tipo_pagamento),
