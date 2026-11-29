@@ -1,4 +1,5 @@
 import hashlib
+from decimal import Decimal
 from datetime import timedelta
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from app.departamento_pessoal.vale_transporte.city_transportes_arquivo import (
 from app.departamento_pessoal.vale_transporte.city_transportes_portal import (
     CityTransportesPortalErro,
     enviar_arquivo_city_transportes,
+    consultar_pedido_city_transportes,
 )
 
 
@@ -143,5 +145,70 @@ def processar_pedido_city_transportes(pedido_id, *, criado_por_id=None, config=N
             "Não foi possível confirmar se o Portal City criou o pedido. "
             "Verifique Pedidos > Histórico de Pedidos antes de reenviar."
         )
+    db.session.commit()
+    return integracao
+
+
+def reconciliar_pedido_city_transportes(pedido_id, numero_pedido_portal, *, config=None):
+    """Confirma uma tentativa incerta pelo Histórico City, sem reenviar arquivo."""
+    config = config or current_app.config
+    numero = str(numero_pedido_portal or "").strip()
+    if not numero.isdigit():
+        raise ValueError("Informe um número de pedido City composto apenas por dígitos.")
+
+    integracao = (
+        ValeTransporteIntegracaoCityTransportes.query
+        .filter_by(pedido_id=pedido_id)
+        .with_for_update()
+        .first()
+    )
+    if not integracao or integracao.status_interno != "ENVIO_INCERTO":
+        raise ValueError("Só é possível reconciliar uma tentativa City marcada como incerta.")
+
+    registro = consultar_pedido_city_transportes(
+        numero,
+        documento=config.get("CITY_TRANSPORTES_DOCUMENTO", "").strip(),
+        senha=config.get("CITY_TRANSPORTES_SENHA", ""),
+        portal_url=config.get(
+            "CITY_TRANSPORTES_PORTAL_URL",
+            "https://webclient.citymais.com.br/wfm_Home.aspx",
+        ),
+        headless=config.get("CITY_TRANSPORTES_HEADLESS", True),
+        timeout_ms=config.get("CITY_TRANSPORTES_TIMEOUT_MS", 20000),
+        executable_path=(
+            config.get("CITY_TRANSPORTES_BROWSER_EXECUTABLE_PATH") or None
+        ),
+    )
+    if not registro or registro.numero != numero:
+        raise ValueError(
+            f"O pedido {numero} não foi encontrado no Histórico atual da City. "
+            "Nenhum dado foi alterado e nenhum arquivo foi enviado."
+        )
+
+    valor_portal = Decimal(str(registro.valor)).quantize(Decimal("0.01"))
+    valor_local = Decimal(str(integracao.valor_creditos)).quantize(Decimal("0.01"))
+    if valor_portal != valor_local:
+        raise ValueError(
+            f"O pedido {numero} consta na City, mas o valor do Portal "
+            f"(R$ {valor_portal:.2f}) difere do valor local (R$ {valor_local:.2f}). "
+            "Nenhum dado foi alterado."
+        )
+    if registro.status.strip().casefold() in {"excluído", "excluido"}:
+        raise ValueError(
+            f"O pedido {numero} consta como excluído no Portal City. "
+            "A tentativa permanece incerta."
+        )
+
+    agora = agora_brasil()
+    integracao.status_interno = "PROCESSADO"
+    integracao.numero_pedido_portal = registro.numero
+    integracao.status_portal = registro.status
+    integracao.enviado_em = integracao.enviado_em or agora
+    integracao.processado_em = agora
+    integracao.comentario_portal = (
+        f"Pedido confirmado no Histórico da City. Valor conferido: "
+        f"R$ {valor_portal:.2f}."
+    )
+    integracao.erro_mensagem = None
     db.session.commit()
     return integracao
