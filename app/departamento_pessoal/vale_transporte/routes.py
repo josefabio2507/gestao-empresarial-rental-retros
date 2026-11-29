@@ -353,20 +353,33 @@ def validar_arquivo_br_mobilidade_rota(pedido_id):
         flash("Pedido de Vale Transporte não encontrado.", "warning")
         return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
 
-    try:
-        data_liberacao = datetime.strptime(
-            request.form.get("data_liberacao", "").strip(), "%Y-%m-%d"
-        ).date()
-    except ValueError:
-        flash("Informe a data de liberação da recarga antes de enviar ao Portal BR Mobilidade.", "danger")
-        return redirect(
-            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
-        )
+    enviar_ao_portal = request.form.get("enviar_portal") == "1"
+    data_liberacao = None
+    if enviar_ao_portal:
+        try:
+            data_liberacao = datetime.strptime(
+                request.form.get("data_liberacao", "").strip(), "%Y-%m-%d"
+            ).date()
+        except ValueError:
+            flash("Informe a data de liberação da recarga antes de enviar ao Portal BR Mobilidade.", "danger")
+            return redirect(
+                url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+            )
 
     validacao = validar_pedido_br_mobilidade(pedido)
     if not validacao.valido:
         for erro in validacao.erros:
             flash(erro, "danger")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    if not enviar_ao_portal:
+        flash(
+            f"Arquivo BR Mobilidade válido: {validacao.quantidade_colaboradores} "
+            f"colaborador(es), total de {formatar_moeda_brl(validacao.valor_total_creditos)}.",
+            "success",
+        )
         return redirect(
             url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
         )
