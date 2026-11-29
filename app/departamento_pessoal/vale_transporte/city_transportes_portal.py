@@ -107,16 +107,24 @@ def _autenticar(page, documento, senha, portal_url, timeout_ms):
         "número do documento",
     )
     senha_input.fill(senha)
-    _clicar(
-        page,
-        (
-            "input[type='submit']",
-            "button[type='submit']",
-            "input[type='image']",
-            "button:has-text('Entrar')",
-        ),
-        "o botão de entrada",
-    )
+    try:
+        _clicar(
+            page,
+            (
+                "input[type='submit']",
+                "button[type='submit']",
+                "input[type='image']",
+                "input[type='button'][value*='OK' i]",
+                "input[value*='OK' i]",
+                "button:has-text('OK')",
+                "a:has-text('OK')",
+                "[role='button']:has-text('OK')",
+                "button:has-text('Entrar')",
+            ),
+            "o botão de entrada",
+        )
+    except CityTransportesPortalErro:
+        _clicar_texto(page, "OK", "o botão OK")
     limite = max(1, timeout_ms // 200)
     for _ in range(limite):
         for contexto in _contextos(page):
