@@ -72,6 +72,7 @@ from app.departamento_pessoal.vale_transporte.city_transportes_portal import (
 )
 from app.departamento_pessoal.vale_transporte.city_transportes_integracao import (
     processar_pedido_city_transportes,
+    reconciliar_pedido_city_transportes,
 )
 from app.departamento_pessoal.vale_transporte.br_mobilidade_integracao import (
     STATUS_ATIVOS,
@@ -649,6 +650,52 @@ def validar_arquivo_city_transportes_rota(pedido_id):
     return redirect(
         url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
     )
+
+
+@vale_transporte_bp.route(
+    "/pedidos/<int:pedido_id>/city-transportes/confirmar-pedido-existente",
+    methods=["POST"],
+)
+@module_permission_required("departamento_pessoal", "vale_transporte", "visualizar")
+def confirmar_pedido_existente_city_transportes_rota(pedido_id):
+    pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
+    destino = url_for(
+        "vale_transporte.detalhes_pedido_vale_transporte",
+        pedido_id=pedido_id,
+    )
+    if not pedido:
+        flash("Pedido de Vale Transporte não encontrado.", "warning")
+        return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
+    if not _pode("criar"):
+        flash("Você não tem permissão para reconciliar o pedido City.", "danger")
+        return redirect(destino)
+
+    numero = request.form.get("numero_pedido_portal", "").strip()
+    if not numero.isdigit():
+        flash("Informe o número do pedido existente no Portal City.", "warning")
+        return redirect(destino)
+
+    try:
+        integracao = reconciliar_pedido_city_transportes(
+            pedido_id=pedido.id,
+            numero_pedido_portal=numero,
+            config=current_app.config,
+        )
+        flash(
+            f"Pedido City {integracao.numero_pedido_portal} confirmado no Histórico. "
+            f"Status: {integracao.status_portal or 'Novo'}; total: "
+            f"{formatar_moeda_brl(integracao.valor_creditos)}. Nenhum arquivo foi reenviado.",
+            "success",
+        )
+        registrar_log(
+            "vale_transporte_city_reconciliado",
+            f"Pedido local {pedido.id}; pedido City {integracao.numero_pedido_portal}; "
+            f"status {integracao.status_portal or '-'}; reconciliado pelo Histórico.",
+        )
+    except (ValueError, CityTransportesPortalErro) as erro:
+        flash(str(erro), "warning")
+
+    return redirect(destino)
 
 
 @vale_transporte_bp.route(
