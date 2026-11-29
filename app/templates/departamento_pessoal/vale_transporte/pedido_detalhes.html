@@ -373,6 +373,11 @@
                         <a class="btn btn-secondary" href="{{ url_for('vale_transporte.baixar_documento_city_transportes_rota', pedido_id=pedido.id, tipo_documento='relatorio') }}">
                             Baixar Relatório
                         </a>
+                        <form class="inline-form" method="post" action="{{ url_for('vale_transporte.baixar_documentos_city_transportes_rota', pedido_id=pedido.id) }}">
+                            <button class="btn btn-primary" type="submit">
+                                Baixar Boleto e Relatório juntos (ZIP)
+                            </button>
+                        </form>
                     </div>
                 {% endif %}
                 {% if integracao_city_transportes.status_interno == 'ENVIO_INCERTO' %}

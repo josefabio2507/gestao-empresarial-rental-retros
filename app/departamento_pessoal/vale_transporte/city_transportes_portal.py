@@ -681,3 +681,37 @@ def enviar_arquivo_city_transportes(
                 navegador.close()
             except Exception:
                 pass
+
+
+def baixar_documentos_pedido_city_transportes(
+    numero_pedido,
+    *,
+    documento,
+    senha,
+    portal_url=PORTAL_URL_PADRAO,
+    headless=True,
+    timeout_ms=30000,
+    executable_path=None,
+    playwright_factory=None,
+):
+    """Baixa boleto e relatório de um pedido City existente, sem reenviá-lo."""
+    opcoes = {
+        "documento": documento,
+        "senha": senha,
+        "portal_url": portal_url,
+        "headless": headless,
+        "timeout_ms": timeout_ms,
+        "executable_path": executable_path,
+        "playwright_factory": playwright_factory,
+    }
+    boleto = baixar_documento_pedido_city_transportes(
+        numero_pedido,
+        "boleto",
+        **opcoes,
+    )
+    relatorio = baixar_documento_pedido_city_transportes(
+        numero_pedido,
+        "relatorio",
+        **opcoes,
+    )
+    return boleto, relatorio
