@@ -64,6 +64,24 @@ class Config:
         "CITY_TRANSPORTES_ARQUIVO_ENCODING",
         "cp1252",
     ).strip() or "cp1252"
+    CITY_TRANSPORTES_PORTAL_URL = os.getenv(
+        "CITY_TRANSPORTES_PORTAL_URL",
+        "https://webclient.citymais.com.br/wfm_Home.aspx",
+    ).strip()
+    CITY_TRANSPORTES_TIPO_DOCUMENTO = os.getenv(
+        "CITY_TRANSPORTES_TIPO_DOCUMENTO",
+        "CNPJ",
+    ).strip().upper()
+    CITY_TRANSPORTES_DOCUMENTO = os.getenv("CITY_TRANSPORTES_DOCUMENTO", "").strip()
+    CITY_TRANSPORTES_SENHA = os.getenv("CITY_TRANSPORTES_SENHA", "")
+    CITY_TRANSPORTES_HEADLESS = os.getenv("CITY_TRANSPORTES_HEADLESS", "true").lower() == "true"
+    CITY_TRANSPORTES_TIMEOUT_MS = int(
+        os.getenv("CITY_TRANSPORTES_TIMEOUT_MS", "20000")
+    )
+    CITY_TRANSPORTES_BROWSER_EXECUTABLE_PATH = os.getenv(
+        "CITY_TRANSPORTES_BROWSER_EXECUTABLE_PATH",
+        "",
+    ).strip()
     BR_MOBILIDADE_PORTAL_URL = os.getenv(
         "BR_MOBILIDADE_PORTAL_URL",
         "https://portalvt.brmobilidadebs.com.br/wfm_default.aspx",
