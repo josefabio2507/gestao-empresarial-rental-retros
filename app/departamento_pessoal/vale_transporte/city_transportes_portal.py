@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import re
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 
@@ -293,7 +294,10 @@ def _capturar_arquivo_documento_city(contexto, pagina, alvo, tipo_documento, num
     contexto.on("page", registrar_pagina)
     paginas_antes = set(contexto.pages)
     url_antes = pagina.url
-    alvo.click()
+    # Dispara o controle sem aguardar a navegação: ações do Portal podem
+    # abrir um documento ou disparar um download que Playwright não considera
+    # navegação concluída.
+    alvo.evaluate("element => element.click()")
 
     documento_pagina = None
     for _ in range(max(1, timeout_ms // 250)):
