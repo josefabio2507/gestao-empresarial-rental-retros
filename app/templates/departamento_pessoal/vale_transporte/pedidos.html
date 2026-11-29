@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 
 {% block content %}
+<style>
+    .table .vt-pedido-item.vt-ferias-row > td {
+        background-color: #fff1f0 !important;
+    }
+    .table .vt-pedido-item.vt-ferias-row > td:first-child {
+        box-shadow: inset 4px 0 0 #b42318;
+    }
+</style>
 <section class="page">
     <div class="top-bar">
         <div>
@@ -217,7 +225,7 @@
                     <tbody>
                         {% for item in previa.itens %}
                             {% set vinculo_id = item.vinculo.id %}
-                            <tr class="vt-pedido-item" data-tarifa="{{ item.tarifa_diaria }}">
+                            <tr class="vt-pedido-item{% if item.ferias_periodos %} vt-ferias-row{% endif %}" data-tarifa="{{ item.tarifa_diaria }}">
                                 <td class="col-nowrap">{{ item.competencia }}</td>
                                 <td class="col-nowrap">{{ item.matricula }}</td>
                                 <td>
