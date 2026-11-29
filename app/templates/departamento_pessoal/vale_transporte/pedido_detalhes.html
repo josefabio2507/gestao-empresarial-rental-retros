@@ -355,15 +355,46 @@
                 {% for erro in validacao_city_transportes.erros %}<p>{{ erro }}</p>{% endfor %}
             </div>
         {% endif %}
+        {% if integracao_city_transportes %}
+            <div class="alert {% if integracao_city_transportes.status_interno == 'PROCESSADO' %}alert-success{% elif integracao_city_transportes.status_interno in ['ENVIO_INCERTO', 'ENVIANDO'] %}alert-warning{% else %}alert-danger{% endif %}">
+                <p><strong>Status da integração City:</strong> {{ integracao_city_transportes.status_interno }}</p>
+                {% if integracao_city_transportes.numero_pedido_portal %}
+                    <p><strong>Nº do pedido no portal:</strong> {{ integracao_city_transportes.numero_pedido_portal }} ·
+                    <strong>Status no portal:</strong> {{ integracao_city_transportes.status_portal or "-" }}</p>
+                {% endif %}
+                {% if integracao_city_transportes.erro_mensagem %}
+                    <p>{{ integracao_city_transportes.erro_mensagem }}</p>
+                {% endif %}
+                {% if integracao_city_transportes.status_interno == 'ENVIO_INCERTO' %}
+                    <p>Confira o histórico do portal antes de qualquer reenvio, para evitar criar um pedido duplicado.</p>
+                {% endif %}
+            </div>
+        {% endif %}
         <div class="page-actions">
-            <form method="post" action="{{ url_for('vale_transporte.validar_arquivo_city_transportes_rota', pedido_id=pedido.id) }}">
-                <button class="btn btn-secondary" type="submit">Validar arquivo</button>
-            </form>
-            {% if pode_exportar and validacao_city_transportes.valido %}
-                <a class="btn btn-primary" href="{{ url_for('vale_transporte.baixar_arquivo_city_transportes', pedido_id=pedido.id) }}">Gerar arquivo 0800</a>
+            {% if pode_criar and validacao_city_transportes.valido %}
+                <form method="post" action="{{ url_for('vale_transporte.validar_arquivo_city_transportes_rota', pedido_id=pedido.id) }}">
+                    <button class="btn btn-primary" type="submit">
+                        {% if envio_city_transportes_disponivel %}
+                            Validar arquivo e enviar ao Portal City
+                        {% else %}
+                            Validar arquivo
+                        {% endif %}
+                    </button>
+                </form>
+            {% endif %}
+            {% if pode_exportar and validacao_city_transportes.valido and (
+                not envio_city_transportes_disponivel
+                or not integracao_city_transportes
+                or integracao_city_transportes.status_interno in ['ERRO_ENVIO']
+            ) %}
+                <a class="btn btn-secondary" href="{{ url_for('vale_transporte.baixar_arquivo_city_transportes', pedido_id=pedido.id) }}">Baixar arquivo 0800 manualmente</a>
             {% endif %}
         </div>
-        <p><strong>Fase 2 — ambiente local:</strong> nenhum dado é enviado ao portal nesta etapa.</p>
+        {% if not envio_city_transportes_disponivel %}
+            <p>Configure as credenciais City no Render para habilitar o envio automático.</p>
+        {% else %}
+            <p>Ao validar, o sistema fará login no Portal City, processará o arquivo 0800 e confirmará o novo pedido no Histórico de Pedidos antes de marcar como concluído.</p>
+        {% endif %}
     </div>
     {% elif operadora_integracao.codigo == codigo_pedido_misto %}
     <div class="details-card">

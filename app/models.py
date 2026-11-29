@@ -1722,6 +1722,12 @@ class ValeTransportePedido(db.Model):
         cascade="all, delete-orphan",
         order_by="ValeTransporteIntegracaoBRMobilidade.criado_em.desc()",
     )
+    integracoes_city_transportes = db.relationship(
+        "ValeTransporteIntegracaoCityTransportes",
+        back_populates="pedido",
+        cascade="all, delete-orphan",
+        order_by="ValeTransporteIntegracaoCityTransportes.criado_em.desc()",
+    )
 
     __table_args__ = (
         db.CheckConstraint(
@@ -1806,6 +1812,44 @@ class ValeTransporteIntegracaoBRMobilidade(db.Model):
         db.CheckConstraint(
             "ambiente in ('local', 'producao')",
             name="ck_vt_br_integracao_ambiente",
+        ),
+    )
+
+
+class ValeTransporteIntegracaoCityTransportes(db.Model):
+    __tablename__ = "vale_transporte_integracoes_city_transportes"
+
+    id = db.Column(db.Integer, primary_key=True)
+    pedido_id = db.Column(
+        db.Integer,
+        db.ForeignKey("vale_transporte_pedidos.id"),
+        nullable=False,
+    )
+    nome_arquivo = db.Column(db.String(180), nullable=False)
+    hash_arquivo = db.Column(db.String(64), nullable=False)
+    quantidade_colaboradores = db.Column(db.Integer, nullable=False)
+    valor_creditos = db.Column(db.Numeric(12, 2), nullable=False)
+    status_interno = db.Column(db.String(30), nullable=False, index=True)
+    numero_pedido_portal = db.Column(db.String(30), nullable=True, index=True)
+    status_portal = db.Column(db.String(100), nullable=True)
+    comentario_portal = db.Column(db.Text, nullable=True)
+    erro_mensagem = db.Column(db.Text, nullable=True)
+    criado_por_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=True)
+    criado_em = db.Column(db.DateTime, default=agora_brasil, nullable=False)
+    atualizado_em = db.Column(
+        db.DateTime, default=agora_brasil, onupdate=agora_brasil, nullable=False
+    )
+    enviado_em = db.Column(db.DateTime, nullable=True)
+    processado_em = db.Column(db.DateTime, nullable=True)
+
+    pedido = db.relationship("ValeTransportePedido", back_populates="integracoes_city_transportes")
+    criado_por = db.relationship("Usuario", foreign_keys=[criado_por_id])
+
+    __table_args__ = (
+        db.UniqueConstraint("pedido_id", name="uq_vt_city_integracao_pedido"),
+        db.CheckConstraint(
+            "status_interno in ('ENVIANDO', 'PROCESSADO', 'ERRO_ENVIO', 'ENVIO_INCERTO')",
+            name="ck_vt_city_integracao_status",
         ),
     )
 

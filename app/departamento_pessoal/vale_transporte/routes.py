@@ -18,7 +18,11 @@ from flask_login import current_user
 
 from app.decorators import module_permission_required
 from app.extensions import db
-from app.models import LinhaOnibus, ValeTransporteColaboradorLinha
+from app.models import (
+    LinhaOnibus,
+    ValeTransporteColaboradorLinha,
+    ValeTransporteIntegracaoCityTransportes,
+)
 from app.services.logs_service import registrar_log
 from app.services.permissoes_service import usuario_tem_permissao
 from app.departamento_pessoal.vale_transporte.services import (
@@ -62,6 +66,12 @@ from app.departamento_pessoal.vale_transporte.city_transportes_arquivo import (
     gerar_arquivo_city_transportes,
     nome_arquivo_city_transportes,
     validar_pedido_city_transportes,
+)
+from app.departamento_pessoal.vale_transporte.city_transportes_portal import (
+    CityTransportesPortalErro,
+)
+from app.departamento_pessoal.vale_transporte.city_transportes_integracao import (
+    processar_pedido_city_transportes,
 )
 from app.departamento_pessoal.vale_transporte.br_mobilidade_integracao import (
     STATUS_ATIVOS,
@@ -324,6 +334,16 @@ def detalhes_pedido_vale_transporte(pedido_id):
         formatar_data_brl=formatar_data_brl,
         pode_excluir=_pode("excluir"),
         pode_editar=_pode("editar"),
+        pode_criar=_pode("criar"),
+        integracao_city_transportes=(
+            pedido.integracoes_city_transportes[0]
+            if pedido.integracoes_city_transportes
+            else None
+        ),
+        envio_city_transportes_disponivel=bool(
+            current_app.config.get("CITY_TRANSPORTES_DOCUMENTO")
+            and current_app.config.get("CITY_TRANSPORTES_SENHA")
+        ),
         pedido_pode_cancelar=pedido_vale_transporte_pode_ser_cancelado,
         validacao_br_mobilidade=validacao_br_mobilidade,
         validacao_city_transportes=validacao_city_transportes,
@@ -553,17 +573,76 @@ def validar_arquivo_city_transportes_rota(pedido_id):
     if not pedido:
         flash("Pedido de Vale Transporte não encontrado.", "warning")
         return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
+
     resultado = validar_pedido_city_transportes(pedido)
-    if resultado.valido:
-        flash(
-            f"Arquivo City Transportes válido: {resultado.quantidade_colaboradores} "
-            f"colaborador(es), total de {formatar_moeda_brl(resultado.valor_total_creditos)}.",
-            "success",
-        )
-    else:
+    if not resultado.valido:
         for erro in resultado.erros:
             flash(erro, "danger")
-    return redirect(url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id))
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    if not (
+        current_app.config.get("CITY_TRANSPORTES_DOCUMENTO")
+        and current_app.config.get("CITY_TRANSPORTES_SENHA")
+    ):
+        flash(
+            f"Arquivo City válido: {resultado.quantidade_colaboradores} colaborador(es), "
+            f"total de {formatar_moeda_brl(resultado.valor_total_creditos)}. "
+            "Credenciais City não configuradas para o envio automático.",
+            "warning",
+        )
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    if not _pode("criar"):
+        flash(
+            "Arquivo válido, mas você não tem permissão para criar o pedido no Portal City.",
+            "danger",
+        )
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    try:
+        integracao = processar_pedido_city_transportes(
+            pedido_id=pedido.id,
+            criado_por_id=current_user.id if current_user.is_authenticated else None,
+            config=current_app.config,
+        )
+        if integracao.status_interno == "PROCESSADO":
+            flash(
+                f"Pedido City criado no portal. Nº {integracao.numero_pedido_portal}; "
+                f"{integracao.quantidade_colaboradores} colaborador(es); "
+                f"total de {formatar_moeda_brl(integracao.valor_creditos)}.",
+                "success",
+            )
+        elif integracao.status_interno == "ENVIO_INCERTO":
+            flash(
+                "O portal recebeu o comando de processamento, mas o sistema não conseguiu "
+                "confirmar o resultado. Verifique Pedidos > Histórico de Pedidos no Portal "
+                "antes de tentar novamente, para evitar duplicidade.",
+                "warning",
+            )
+        else:
+            flash(
+                integracao.erro_mensagem
+                or "Não foi possível enviar o arquivo ao Portal City. Corrija o acesso e tente novamente.",
+                "danger",
+            )
+        registrar_log(
+            "vale_transporte_city_processado",
+            f"Pedido local {pedido.id}; integração {integracao.id}; "
+            f"status {integracao.status_interno}; pedido portal "
+            f"{integracao.numero_pedido_portal or '-'}."
+        )
+    except (ValueError, CityTransportesPortalErro) as erro:
+        flash(str(erro), "danger")
+
+    return redirect(
+        url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+    )
 
 
 @vale_transporte_bp.route("/pedidos/<int:pedido_id>/city-transportes/arquivo")
