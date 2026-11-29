@@ -620,9 +620,15 @@ def validar_arquivo_city_transportes_rota(pedido_id):
             )
         elif integracao.status_interno == "ENVIO_INCERTO":
             flash(
-                "O portal recebeu o comando de processamento, mas o sistema não conseguiu "
-                "confirmar o resultado. Verifique Pedidos > Histórico de Pedidos no Portal "
-                "antes de tentar novamente, para evitar duplicidade.",
+                "A tentativa anterior foi interrompida e o resultado não foi confirmado. "
+                "Verifique Pedidos > Histórico de Pedidos no Portal City antes de tentar "
+                "novamente, para evitar duplicidade.",
+                "warning",
+            )
+        elif integracao.status_interno == "ENVIANDO":
+            flash(
+                "Já existe uma tentativa de envio em andamento. Aguarde a conclusão e não "
+                "clique novamente para evitar duplicidade.",
                 "warning",
             )
         else:
