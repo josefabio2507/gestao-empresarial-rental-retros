@@ -365,6 +365,16 @@
                 {% if integracao_city_transportes.erro_mensagem %}
                     <p>{{ integracao_city_transportes.erro_mensagem }}</p>
                 {% endif %}
+                {% if integracao_city_transportes.status_interno == 'PROCESSADO' and integracao_city_transportes.numero_pedido_portal %}
+                    <div class="page-actions">
+                        <a class="btn btn-secondary" href="{{ url_for('vale_transporte.baixar_documento_city_transportes_rota', pedido_id=pedido.id, tipo_documento='boleto') }}">
+                            Baixar Boleto
+                        </a>
+                        <a class="btn btn-secondary" href="{{ url_for('vale_transporte.baixar_documento_city_transportes_rota', pedido_id=pedido.id, tipo_documento='relatorio') }}">
+                            Baixar Relatório
+                        </a>
+                    </div>
+                {% endif %}
                 {% if integracao_city_transportes.status_interno == 'ENVIO_INCERTO' %}
                     <p>Confira o Histórico da City antes de qualquer reenvio, para evitar duplicidade.</p>
                     {% if pode_criar %}
