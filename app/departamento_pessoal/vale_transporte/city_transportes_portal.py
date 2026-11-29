@@ -32,6 +32,13 @@ class ResultadoEnvioCity:
     enviado_em: datetime
 
 
+@dataclass(frozen=True)
+class ArquivoPortalCity:
+    conteudo: bytes
+    nome_arquivo: str
+    mime_type: str
+
+
 def _contextos(page):
     yield page
     for frame in page.frames:
@@ -249,6 +256,196 @@ def _primeiro_pedido_historico(page, numero_desejado=None):
         except Exception:
             continue
     return None
+
+
+def _linha_pedido_historico(page, numero_pedido):
+    numero_pedido = re.sub(r"\D", "", str(numero_pedido or ""))
+    for contexto in _contextos(page):
+        try:
+            tabelas = contexto.locator("table")
+            for indice_tabela in range(tabelas.count()):
+                tabela = tabelas.nth(indice_tabela)
+                cabecalho = tabela.inner_text()
+                if "Data do Pedido" not in cabecalho or "Boleto" not in cabecalho:
+                    continue
+                linhas = tabela.locator("tr")
+                for indice_linha in range(linhas.count()):
+                    linha = linhas.nth(indice_linha)
+                    celulas = linha.locator("td")
+                    if celulas.count() < 8:
+                        continue
+                    numero = re.sub(r"\D", "", celulas.nth(0).inner_text())
+                    if numero == numero_pedido:
+                        return linha
+        except Exception:
+            continue
+    return None
+
+
+def _capturar_arquivo_documento_city(contexto, pagina, alvo, tipo_documento, numero, timeout_ms):
+    downloads = []
+
+    def registrar_pagina(nova_pagina):
+        nova_pagina.on("download", lambda download: downloads.append(download))
+
+    for pagina_existente in contexto.pages:
+        registrar_pagina(pagina_existente)
+    contexto.on("page", registrar_pagina)
+    paginas_antes = set(contexto.pages)
+    url_antes = pagina.url
+    alvo.click()
+
+    documento_pagina = None
+    for _ in range(max(1, timeout_ms // 250)):
+        if downloads:
+            break
+        novas_paginas = [p for p in contexto.pages if p not in paginas_antes]
+        if novas_paginas:
+            documento_pagina = novas_paginas[-1]
+            if documento_pagina.url != "about:blank":
+                break
+        elif pagina.url != url_antes:
+            documento_pagina = pagina
+            break
+        pagina.wait_for_timeout(250)
+
+    if downloads:
+        download = downloads[0]
+        caminho = download.path()
+        if not caminho:
+            raise CityTransportesPortalErro(
+                f"O Portal City não disponibilizou o arquivo {tipo_documento}."
+            )
+        conteudo = Path(caminho).read_bytes()
+        nome = Path(download.suggested_filename).name
+        mime = "application/pdf" if conteudo.startswith(b"%PDF") else "application/octet-stream"
+        return ArquivoPortalCity(
+            conteudo=conteudo,
+            nome_arquivo=nome or f"{tipo_documento}_city_{numero}.pdf",
+            mime_type=mime,
+        )
+
+    if documento_pagina is not None:
+        try:
+            documento_pagina.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
+        except Exception:
+            pass
+        try:
+            resposta = contexto.request.get(documento_pagina.url, timeout=timeout_ms)
+            if resposta.ok:
+                conteudo = resposta.body()
+                tipo = resposta.headers.get("content-type", "").split(";")[0].strip()
+                if conteudo.startswith(b"%PDF") or tipo == "application/pdf":
+                    return ArquivoPortalCity(
+                        conteudo=conteudo,
+                        nome_arquivo=f"{tipo_documento}_city_{numero}.pdf",
+                        mime_type="application/pdf",
+                    )
+        except Exception:
+            pass
+        try:
+            conteudo = documento_pagina.pdf(print_background=True)
+            if conteudo.startswith(b"%PDF"):
+                return ArquivoPortalCity(
+                    conteudo=conteudo,
+                    nome_arquivo=f"{tipo_documento}_city_{numero}.pdf",
+                    mime_type="application/pdf",
+                )
+        except Exception as erro:
+            raise CityTransportesPortalErro(
+                f"Não foi possível gerar o PDF de {tipo_documento} no Portal City."
+            ) from erro
+
+    raise CityTransportesPortalErro(
+        f"O Portal City não iniciou o download de {tipo_documento} para o pedido {numero}."
+    )
+
+
+def baixar_documento_pedido_city_transportes(
+    numero_pedido,
+    tipo_documento,
+    *,
+    documento,
+    senha,
+    portal_url=PORTAL_URL_PADRAO,
+    headless=True,
+    timeout_ms=30000,
+    executable_path=None,
+    playwright_factory=None,
+):
+    """Baixa boleto ou relatório do pedido já existente no Histórico City."""
+    numero_pedido = re.sub(r"\D", "", str(numero_pedido or ""))
+    tipo_documento = str(tipo_documento or "").strip().lower()
+    indices = {"boleto": 5, "relatorio": 7}
+    if not numero_pedido:
+        raise CityTransportesPortalErro("O pedido City não possui número confirmado.")
+    if tipo_documento not in indices:
+        raise CityTransportesPortalErro("Tipo de documento City inválido.")
+    if not str(documento or "").strip() or not senha:
+        raise CityTransportesPortalErro(
+            "As credenciais do Portal City não estão configuradas no Render."
+        )
+    if playwright_factory is None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as erro:
+            raise CityTransportesPortalErro(
+                "Playwright não está instalado no ambiente da aplicação."
+            ) from erro
+        playwright_factory = sync_playwright
+
+    navegador = None
+    try:
+        with playwright_factory() as playwright:
+            opcoes = {"headless": bool(headless)}
+            if executable_path:
+                opcoes["executable_path"] = executable_path
+            navegador = playwright.chromium.launch(**opcoes)
+            contexto = navegador.new_context(ignore_https_errors=True, accept_downloads=True)
+            pagina = contexto.new_page()
+            pagina.set_default_timeout(timeout_ms)
+            _autenticar(
+                pagina,
+                documento,
+                senha,
+                portal_url,
+                timeout_ms,
+            )
+            _abrir_historico(pagina, timeout_ms)
+            linha = _linha_pedido_historico(pagina, numero_pedido)
+            if linha is None:
+                raise CityTransportesPortalErro(
+                    f"O pedido {numero_pedido} não foi encontrado no Histórico da City."
+                )
+
+            celula = linha.locator("td").nth(indices[tipo_documento])
+            alvos = celula.locator("a, button, input")
+            if alvos.count() == 0:
+                alvos = celula.locator("img")
+            if alvos.count() == 0:
+                raise CityTransportesPortalErro(
+                    f"A linha do pedido {numero_pedido} não apresentou a ação {tipo_documento}."
+                )
+            return _capturar_arquivo_documento_city(
+                contexto,
+                pagina,
+                alvos.first,
+                tipo_documento,
+                numero_pedido,
+                timeout_ms,
+            )
+    except CityTransportesPortalErro:
+        raise
+    except Exception as erro:
+        raise CityTransportesPortalErro(
+            f"Falha ao baixar {tipo_documento} do pedido {numero_pedido} no Portal City."
+        ) from erro
+    finally:
+        if navegador is not None:
+            try:
+                navegador.close()
+            except Exception:
+                pass
 
 
 def consultar_pedido_city_transportes(
