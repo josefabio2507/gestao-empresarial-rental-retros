@@ -203,8 +203,22 @@
                 <input type="hidden" name="colaboradores_manuais_ids" value="{{ colaborador.id }}">
             {% endfor %}
 
+            <div class="form-group">
+                <label for="vt-filtro-equipe">Filtrar lista por Equipe</label>
+                <select id="vt-filtro-equipe">
+                    <option value="__todas__">Todas as equipes</option>
+                    {% for equipe in equipes %}
+                        <option value="{{ equipe.id }}">{{ equipe.nome }}</option>
+                    {% endfor %}
+                    <option value="__sem_equipe__">Sem equipe</option>
+                </select>
+            </div>
+            <p id="vt-previa-status" aria-live="polite"></p>
+            <p>Use “Excluir da prévia” para retirar um colaborador deste pedido. Isso não altera o cadastro nem o vínculo de Vale Transporte.</p>
+            <div id="vt-colaboradores-excluidos"></div>
+
             <div class="table-card table-responsive">
-                <table class="table">
+                <table class="table" id="tabela-previa-vt">
                     <thead>
                         <tr>
                             <th>Competência</th>
@@ -220,12 +234,13 @@
                             <th>Valor a Descontar</th>
                             <th>Valor Total a Pagar</th>
                             <th>Observação</th>
+                            <th>Ações</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for item in previa.itens %}
                             {% set vinculo_id = item.vinculo.id %}
-                            <tr class="vt-pedido-item{% if item.ferias_periodos %} vt-ferias-row{% endif %}" data-tarifa="{{ item.tarifa_diaria }}">
+                            <tr class="vt-pedido-item{% if item.ferias_periodos %} vt-ferias-row{% endif %}" data-tarifa="{{ item.tarifa_diaria }}" data-colaborador-id="{{ item.vinculo.colaborador_id }}" data-equipe-id="{{ item.equipe_id or '' }}">
                                 <td class="col-nowrap">{{ item.competencia }}</td>
                                 <td class="col-nowrap">{{ item.matricula }}</td>
                                 <td>
@@ -272,10 +287,15 @@
                                 <td>
                                     <input type="text" name="observacao_{{ vinculo_id }}" value="">
                                 </td>
+                                <td>
+                                    <button class="btn btn-secondary vt-remover-colaborador" type="button" aria-label="Excluir {{ item.nome_colaborador }} da prévia">
+                                        Excluir da prévia
+                                    </button>
+                                </td>
                             </tr>
                         {% else %}
                             <tr>
-                                <td class="empty-state" colspan="13">
+                                <td class="empty-state" colspan="14">
                                     Nenhum colaborador encontrado para os filtros informados.
                                 </td>
                             </tr>
@@ -286,7 +306,7 @@
 
             <div class="page-actions">
                 {% if pode_criar and previa.itens %}
-                    <button class="btn btn-success" type="submit">
+                    <button class="btn btn-success vt-criar-pedido" type="submit">
                         Criar Pedido
                     </button>
                 {% endif %}
@@ -313,6 +333,64 @@
     const botaoAdicionarColaborador = document.getElementById("adicionar-colaborador-manual");
     const tabelaColaboradoresManuais = document.getElementById("colaboradores-manuais-lista");
     const inputsColaboradoresManuais = document.getElementById("colaboradores-manuais-inputs");
+    const filtroEquipePrevia = document.getElementById("vt-filtro-equipe");
+    const tabelaPreviaVT = document.getElementById("tabela-previa-vt");
+    const exclusoesPreviaVT = document.getElementById("vt-colaboradores-excluidos");
+    const statusPreviaVT = document.getElementById("vt-previa-status");
+    const botaoCriarPedidoVT = document.querySelector(".vt-criar-pedido");
+
+    function atualizarListaPreviaVT() {
+        if (!tabelaPreviaVT) {
+            return;
+        }
+        const filtro = filtroEquipePrevia?.value || "__todas__";
+        const linhas = [...tabelaPreviaVT.querySelectorAll("tr.vt-pedido-item")];
+        let exibidas = 0;
+        linhas.forEach((linha) => {
+            const equipeId = linha.dataset.equipeId || "";
+            const corresponde = filtro === "__todas__"
+                || (filtro === "__sem_equipe__" && !equipeId)
+                || filtro === equipeId;
+            linha.hidden = !corresponde;
+            if (corresponde) exibidas += 1;
+        });
+        const total = linhas.length;
+        if (statusPreviaVT) {
+            statusPreviaVT.textContent = `Exibindo ${exibidas} de ${total} linhas. O filtro de equipe altera somente a visualização.`;
+        }
+        if (botaoCriarPedidoVT) {
+            botaoCriarPedidoVT.disabled = total === 0;
+        }
+    }
+
+    filtroEquipePrevia?.addEventListener("change", atualizarListaPreviaVT);
+    tabelaPreviaVT?.addEventListener("click", (evento) => {
+        const botao = evento.target.closest(".vt-remover-colaborador");
+        if (!botao) {
+            return;
+        }
+        const linhaSelecionada = botao.closest("tr.vt-pedido-item");
+        const colaboradorId = linhaSelecionada?.dataset.colaboradorId;
+        if (!colaboradorId) {
+            return;
+        }
+        const jaExcluido = [...exclusoesPreviaVT.querySelectorAll("input[name='colaboradores_excluidos_ids']")]
+            .some((input) => input.value === colaboradorId);
+        if (!jaExcluido) {
+            const input = document.createElement("input");
+            input.type = "hidden";
+            input.name = "colaboradores_excluidos_ids";
+            input.value = colaboradorId;
+            exclusoesPreviaVT.appendChild(input);
+        }
+        tabelaPreviaVT.querySelectorAll("tr.vt-pedido-item").forEach((linha) => {
+            if (linha.dataset.colaboradorId === colaboradorId) {
+                linha.remove();
+            }
+        });
+        atualizarListaPreviaVT();
+    });
+    atualizarListaPreviaVT();
 
     function colaboradorJaSelecionado(id) {
         return Boolean(inputsColaboradoresManuais?.querySelector(`input[value="${id}"]`));
