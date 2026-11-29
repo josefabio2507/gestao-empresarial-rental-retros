@@ -1772,7 +1772,7 @@ class ValeTransporteIntegracaoBRMobilidade(db.Model):
     arquivo_conteudo = db.Column(db.LargeBinary, nullable=False)
     status_interno = db.Column(db.String(50), nullable=False, index=True)
     status_portal = db.Column(db.String(100), nullable=True)
-    numero_pedido_portal = db.Column(db.String(30), nullable=True, index=True)
+    numero_pedido_portal = db.Column(db.String(30), nullable=True, unique=True, index=True)
     comentario_portal = db.Column(db.Text, nullable=True)
     erros_portal = db.Column(db.Text, nullable=True)
     erro_etapa = db.Column(db.String(60), nullable=True)
