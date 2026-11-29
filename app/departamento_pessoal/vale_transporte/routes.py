@@ -227,6 +227,7 @@ def pedidos():
             empresa_transporte=filtros["empresa_transporte"],
             prazo_pagamento=filtros["prazo_pagamento"],
             colaboradores_manuais_ids=filtros["colaboradores_manuais_ids"],
+            colaboradores_excluidos_ids=request.form.getlist("colaboradores_excluidos_ids"),
             ajustes_itens=_ajustes_itens_form(),
             criado_por_id=current_user.id if current_user.is_authenticated else None,
         )
