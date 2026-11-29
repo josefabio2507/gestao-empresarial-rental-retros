@@ -293,47 +293,56 @@
     {% elif operadora_integracao.codigo == codigo_city_transportes %}
     <div class="details-card">
         <h2>Dados do cartão City deste pedido</h2>
-        <p>Informe os 2 dígitos do design quando faltarem. Salvar atualiza este pedido e o vínculo do colaborador, para reutilizar o dado em próximos pedidos.</p>
+        <p>Digite o design uma única vez. O mesmo número será aplicado a todos os colaboradores com cartão City neste pedido e salvo nos vínculos para pedidos futuros.</p>
+        {% if pode_editar %}
+            {% set design_comum = namespace(valor='', diferente=false) %}
+            {% for item in pedido.itens %}
+                {% if item.ativo and item.forma_pagamento == "cartao_transporte" and item.city_design_cartao_snapshot %}
+                    {% if not design_comum.valor %}
+                        {% set design_comum.valor = item.city_design_cartao_snapshot %}
+                    {% elif design_comum.valor != item.city_design_cartao_snapshot %}
+                        {% set design_comum.diferente = true %}
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+            <form class="form-card" method="post" action="{{ url_for('vale_transporte.atualizar_design_cartao_city_pedido', pedido_id=pedido.id) }}">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="design_cartao_city">Design do cartão City (2 dígitos)</label>
+                        <input id="design_cartao_city" name="design_cartao" type="text" inputmode="numeric" maxlength="2" pattern="[0-9]{2}" value="{{ '' if design_comum.diferente else design_comum.valor }}" placeholder="Ex.: 04" required>
+                        <small>Será replicado para todos os colaboradores listados abaixo.</small>
+                    </div>
+                </div>
+                <button class="btn btn-primary" type="submit">Aplicar design a todos</button>
+            </form>
+        {% else %}
+            <p>Design atual: {{ validacao_city_transportes.registros[0].design_cartao if validacao_city_transportes.registros else "Não informado" }}</p>
+        {% endif %}
         <div class="table-card table-responsive">
             <table class="table">
                 <thead>
-                    <tr><th>Colaborador</th><th>Linha</th><th>Design do cartão</th><th>Ação</th></tr>
+                    <tr><th>Colaborador</th><th>Linha</th><th>Design aplicado</th></tr>
                 </thead>
                 <tbody>
                     {% set city_itens = namespace(total=0) %}
                     {% for item in pedido.itens %}
-                        {% if item.ativo and item.forma_pagamento == "cartao_transporte" and item.valor_total > 0 %}
+                        {% if item.ativo and item.forma_pagamento == "cartao_transporte" %}
                             {% set city_itens.total = city_itens.total + 1 %}
                             <tr>
                                 <td>{{ item.nome_colaborador_snapshot }}</td>
                                 <td>{{ item.linha_transporte_snapshot }}</td>
-                                <td>
-                                    {% if pode_editar %}
-                                        <form id="city-design-{{ item.id }}" method="post" action="{{ url_for('vale_transporte.atualizar_design_cartao_city_pedido', pedido_id=pedido.id, item_id=item.id) }}"></form>
-                                        <input form="city-design-{{ item.id }}" name="design_cartao" type="text" inputmode="numeric" maxlength="2" pattern="[0-9]{2}" value="{{ item.city_design_cartao_snapshot or '' }}" placeholder="Ex.: 04" required>
-                                    {% else %}
-                                        {{ item.city_design_cartao_snapshot or "Não informado" }}
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if pode_editar %}
-                                        <button class="btn btn-secondary" type="submit" form="city-design-{{ item.id }}">Salvar design</button>
-                                    {% else %}
-                                        —
-                                    {% endif %}
-                                </td>
+                                <td>{{ item.city_design_cartao_snapshot or "Pendente" }}</td>
                             </tr>
                         {% endif %}
                     {% endfor %}
                     {% if city_itens.total == 0 %}
-                        <tr><td colspan="4" class="empty-state">Nenhum colaborador City Transportes com valor positivo neste pedido.</td></tr>
+                        <tr><td colspan="3" class="empty-state">Nenhum colaborador City Transportes com cartão neste pedido.</td></tr>
                     {% endif %}
                 </tbody>
             </table>
         </div>
     </div>
-    <div class="details-card">
-        <h2>Arquivo City Transportes — Layout 0800</h2>
+    <h2>Arquivo City Transportes — Layout 0800</h2>
         <p>
             <strong>Colaboradores:</strong> {{ validacao_city_transportes.quantidade_colaboradores }} ·
             <strong>Créditos:</strong> {{ formatar_moeda_brl(validacao_city_transportes.valor_total_creditos) }} ·
