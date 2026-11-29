@@ -119,14 +119,13 @@
         <div class="page-actions">
             {% if pode_preparar_br_mobilidade and automacao_br_mobilidade_disponivel and validacao_br_mobilidade.valido %}
                 <form class="inline-form" method="post" action="{{ url_for('vale_transporte.validar_arquivo_br_mobilidade_rota', pedido_id=pedido.id) }}">
+                    <input type="hidden" name="enviar_portal" value="1">
                     <label for="data_liberacao_envio">Data de liberação da recarga</label>
                     <input id="data_liberacao_envio" name="data_liberacao" type="date" required>
                     <button class="btn btn-primary" type="submit">Validar e enviar ao Portal</button>
                 </form>
             {% else %}
                 <form class="inline-form" method="post" action="{{ url_for('vale_transporte.validar_arquivo_br_mobilidade_rota', pedido_id=pedido.id) }}">
-                    <label for="data_liberacao_validacao">Data de liberação da recarga</label>
-                    <input id="data_liberacao_validacao" name="data_liberacao" type="date" required>
                     <button class="btn btn-secondary" type="submit">Validar arquivo</button>
                 </form>
             {% endif %}
