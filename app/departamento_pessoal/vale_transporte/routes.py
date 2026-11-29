@@ -17,7 +17,8 @@ from flask import (
 from flask_login import current_user
 
 from app.decorators import module_permission_required
-from app.models import LinhaOnibus
+from app.extensions import db
+from app.models import LinhaOnibus, ValeTransporteColaboradorLinha
 from app.services.logs_service import registrar_log
 from app.services.permissoes_service import usuario_tem_permissao
 from app.departamento_pessoal.vale_transporte.services import (
@@ -296,6 +297,7 @@ def listar_pedidos_vale_transporte():
         formatar_data_brl=formatar_data_brl,
         pode_criar=_pode("criar"),
         pode_excluir=_pode("excluir"),
+        pode_editar=_pode("editar"),
         pedido_pode_cancelar=pedido_vale_transporte_pode_ser_cancelado,
     )
 
@@ -468,6 +470,64 @@ def baixar_arquivo_br_mobilidade(pedido_id):
         mimetype="text/plain",
         as_attachment=True,
         download_name=nome_arquivo_br_mobilidade(pedido),
+    )
+
+
+@vale_transporte_bp.route(
+    "/pedidos/<int:pedido_id>/city-transportes/itens/<int:item_id>/design",
+    methods=["POST"],
+)
+@module_permission_required("departamento_pessoal", "vale_transporte", "editar")
+def atualizar_design_cartao_city_pedido(pedido_id, item_id):
+    pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
+    if not pedido:
+        flash("Pedido de Vale Transporte não encontrado.", "warning")
+        return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
+    if pedido.status == "Cancelado":
+        flash("Não é possível alterar os dados de um pedido cancelado.", "danger")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    item = next((registro for registro in pedido.itens if registro.id == item_id), None)
+    if (
+        not item
+        or not item.ativo
+        or item.forma_pagamento != "cartao_transporte"
+        or resolver_operadora_pedido(pedido).codigo != CITY_TRANSPORTES
+    ):
+        flash("Item City Transportes não encontrado neste pedido.", "warning")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    design = request.form.get("design_cartao", "").strip()
+    if len(design) != 2 or not design.isdigit():
+        flash("Informe exatamente os 2 dígitos do design do cartão City Transportes.", "danger")
+        return redirect(
+            url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
+        )
+
+    item.city_design_cartao_snapshot = design
+    vinculo = ValeTransporteColaboradorLinha.query.filter_by(
+        colaborador_id=item.colaborador_id,
+        linha_onibus_id=item.linha_onibus_id,
+    ).first()
+    if vinculo:
+        vinculo.city_design_cartao = design
+
+    db.session.commit()
+    registrar_log(
+        "vale_transporte_city_design_atualizado",
+        f"Design City atualizado para o item {item.id} do pedido {pedido.id}.",
+    )
+    flash(
+        "Design atualizado neste pedido"
+        + (" e no vínculo do colaborador para próximos pedidos." if vinculo else "."),
+        "success",
+    )
+    return redirect(
+        url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
     )
 
 
