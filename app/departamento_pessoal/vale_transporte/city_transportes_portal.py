@@ -87,40 +87,7 @@ def _preencher(page, seletores, valor, descricao):
     alvo.fill(str(valor))
 
 
-def _selecionar_tipo_documento(page, tipo):
-    esperado = (tipo or "CNPJ").strip().upper()
-    if esperado not in {"CPF", "CNPJ"}:
-        raise CityTransportesPortalErro(
-            "Configure CITY_TRANSPORTES_TIPO_DOCUMENTO como CPF ou CNPJ."
-        )
-    for contexto in _contextos(page):
-        try:
-            seletores = contexto.locator("select")
-            for indice in range(seletores.count()):
-                seletor = seletores.nth(indice)
-                if not seletor.is_visible():
-                    continue
-                opcoes = seletor.locator("option")
-                for indice_opcao in range(opcoes.count()):
-                    opcao = opcoes.nth(indice_opcao)
-                    rotulo = (opcao.inner_text() or "").strip()
-                    valor = opcao.get_attribute("value")
-                    if esperado in rotulo.upper():
-                        try:
-                            seletor.select_option(label=rotulo)
-                        except Exception:
-                            seletor.select_option(value=valor)
-                        return
-        except CityTransportesPortalErro:
-            raise
-        except Exception:
-            continue
-    raise CityTransportesPortalErro(
-        f"A tela de login não apresentou a opção de documento {esperado}."
-    )
-
-
-def _autenticar(page, documento, senha, tipo_documento, portal_url, timeout_ms):
+def _autenticar(page, documento, senha, portal_url, timeout_ms):
     page.set_default_timeout(timeout_ms)
     page.goto(portal_url, wait_until="domcontentloaded")
     senha_input = _visivel(page, ("input[type='password']",))
@@ -128,7 +95,6 @@ def _autenticar(page, documento, senha, tipo_documento, portal_url, timeout_ms):
         raise CityTransportesPortalErro(
             "A tela de login do Portal City não foi carregada."
         )
-    _selecionar_tipo_documento(page, tipo_documento)
     _preencher(
         page,
         (
@@ -161,7 +127,7 @@ def _autenticar(page, documento, senha, tipo_documento, portal_url, timeout_ms):
                 continue
         page.wait_for_timeout(200)
     raise CityTransportesPortalErro(
-        "O login no Portal City não foi confirmado. Confira o tipo de documento, usuário e senha."
+        "O login no Portal City não foi confirmado. Confira o Nº Doc e Senha."
     )
 
 
@@ -282,7 +248,6 @@ def enviar_arquivo_city_transportes(
     *,
     documento,
     senha,
-    tipo_documento="CNPJ",
     portal_url=PORTAL_URL_PADRAO,
     headless=True,
     timeout_ms=20000,
@@ -319,7 +284,6 @@ def enviar_arquivo_city_transportes(
                 page,
                 documento,
                 senha,
-                tipo_documento,
                 portal_url,
                 timeout_ms,
             )
