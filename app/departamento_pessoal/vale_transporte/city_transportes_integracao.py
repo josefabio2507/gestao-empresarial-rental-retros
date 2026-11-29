@@ -1,4 +1,5 @@
 import hashlib
+from datetime import timedelta
 from pathlib import Path
 
 from flask import current_app
@@ -53,6 +54,20 @@ def processar_pedido_city_transportes(pedido_id, *, criado_por_id=None, config=N
         .with_for_update()
         .first()
     )
+    if integracao and integracao.status_interno == "ENVIANDO":
+        limite_tentativa = timedelta(minutes=2)
+        atualizado_em = integracao.atualizado_em
+        if atualizado_em and agora_brasil() - atualizado_em >= limite_tentativa:
+            integracao.status_interno = "ENVIO_INCERTO"
+            integracao.erro_mensagem = (
+                "A conexão foi interrompida durante o envio. Não reenvie ainda: "
+                "verifique Pedidos > Histórico de Pedidos no Portal City."
+            )
+            integracao.comentario_portal = (
+                "Tentativa interrompida sem confirmação do Portal City."
+            )
+            db.session.commit()
+        return integracao
     if integracao and integracao.status_interno in STATUS_BLOQUEADOS:
         return integracao
 
