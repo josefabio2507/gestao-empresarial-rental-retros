@@ -367,6 +367,17 @@
                 {% endif %}
                 {% if integracao_city_transportes.status_interno == 'ENVIO_INCERTO' %}
                     <p>Confira o histórico do portal antes de qualquer reenvio, para evitar criar um pedido duplicado.</p>
+                    {% if pode_criar %}
+                        <form method="post" action="{{ url_for('vale_transporte.liberar_reenvio_city_transportes_rota', pedido_id=pedido.id) }}">
+                            <label>
+                                <input type="checkbox" name="confirmar_sem_pedido" required>
+                                Confirmei no Histórico da City que esta tentativa não criou um pedido.
+                            </label>
+                            <button class="btn btn-warning" type="submit">
+                                Liberar nova tentativa após conferência
+                            </button>
+                        </form>
+                    {% endif %}
                 {% endif %}
             </div>
         {% endif %}

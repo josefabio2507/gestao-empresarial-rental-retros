@@ -651,6 +651,66 @@ def validar_arquivo_city_transportes_rota(pedido_id):
     )
 
 
+@vale_transporte_bp.route(
+    "/pedidos/<int:pedido_id>/city-transportes/liberar-reenvio",
+    methods=["POST"],
+)
+@module_permission_required("departamento_pessoal", "vale_transporte", "visualizar")
+def liberar_reenvio_city_transportes_rota(pedido_id):
+    pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
+    destino = url_for(
+        "vale_transporte.detalhes_pedido_vale_transporte",
+        pedido_id=pedido_id,
+    )
+    if not pedido:
+        flash("Pedido de Vale Transporte não encontrado.", "warning")
+        return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
+    if not _pode("criar"):
+        flash("Você não tem permissão para liberar um novo envio à City.", "danger")
+        return redirect(destino)
+    if request.form.get("confirmar_sem_pedido") != "on":
+        flash(
+            "Confirme que consultou o Histórico da City e que a tentativa anterior não criou pedido.",
+            "warning",
+        )
+        return redirect(destino)
+
+    integracao = (
+        ValeTransporteIntegracaoCityTransportes.query
+        .filter_by(pedido_id=pedido.id)
+        .with_for_update()
+        .first()
+    )
+    if not integracao or integracao.status_interno != "ENVIO_INCERTO":
+        flash(
+            "Só é possível liberar nova tentativa após uma tentativa marcada como incerta.",
+            "warning",
+        )
+        return redirect(destino)
+
+    integracao.status_interno = "ERRO_ENVIO"
+    integracao.erro_mensagem = (
+        "Nova tentativa liberada manualmente após conferência do Histórico do Portal City."
+    )
+    integracao.comentario_portal = (
+        "Usuário confirmou que a tentativa anterior não consta no Histórico do Portal City."
+    )
+    integracao.numero_pedido_portal = None
+    integracao.status_portal = None
+    integracao.atualizado_em = datetime.now()
+    db.session.commit()
+    registrar_log(
+        "vale_transporte_city_reenvio_liberado",
+        f"Pedido local {pedido.id}; integração {integracao.id}; "
+        "reenvio liberado após confirmação manual.",
+    )
+    flash(
+        "Nova tentativa liberada. O próximo clique em Validar arquivo enviará novamente ao Portal City.",
+        "success",
+    )
+    return redirect(destino)
+
+
 @vale_transporte_bp.route("/pedidos/<int:pedido_id>/city-transportes/arquivo")
 @module_permission_required("departamento_pessoal", "vale_transporte", "exportar")
 def baixar_arquivo_city_transportes(pedido_id):
