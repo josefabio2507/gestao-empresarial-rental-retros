@@ -861,6 +861,7 @@ def montar_previa_pedido_vale_transporte(
             "matricula": colaborador.matricula,
             "nome_colaborador": colaborador.nome,
             "ferias_periodos": ferias_por_colaborador.get(colaborador.id, []),
+            "equipe_id": colaborador.equipe_id,
             "equipe": colaborador.equipe.nome if colaborador.equipe else "-",
             "empresa_transporte": linha.empresa_transporte,
             "forma_pagamento": TIPOS_PAGAMENTO.get(vinculo.tipo_pagamento, vinculo.tipo_pagamento),
@@ -984,6 +985,7 @@ def criar_pedido_vale_transporte(
     ajustes_itens=None,
     criado_por_id=None,
     colaboradores_manuais_ids=None,
+    colaboradores_excluidos_ids=None,
 ):
     try:
         competencia, data_inicio, data_fim, quantidade, prazo = validar_cabecalho_pedido(
@@ -1010,7 +1012,24 @@ def criar_pedido_vale_transporte(
     except ValueError as erro:
         return False, str(erro), None
 
-    forma_pagamento = normalizar_filtro_opcional(forma_pagamento)
+    try:
+        ids_excluidos = {
+            int(valor)
+            for valor in (colaboradores_excluidos_ids or [])
+            if str(valor).strip()
+        }
+        if any(identificador <= 0 for identificador in ids_excluidos):
+            raise ValueError("A lista de colaboradores excluídos é inválida.")
+    except (TypeError, ValueError):
+        return False, "A lista de colaboradores excluídos é inválida.", None
+
+    if ids_excluidos:
+        vinculos = [
+            vinculo for vinculo in vinculos
+            if vinculo.colaborador_id not in ids_excluidos
+        ]
+
+
     empresa_transporte = normalizar_filtro_opcional(empresa_transporte)
     ajustes_itens = ajustes_itens or {}
 
