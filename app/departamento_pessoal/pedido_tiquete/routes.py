@@ -15,6 +15,7 @@ from app.extensions import db
 from app.models import (
     Colaborador,
     Equipe,
+    FeriasColaborador,
     PedidoTicketPedido,
     PedidoTicketEvento,
     PedidoTicketBeneficiario,
@@ -133,6 +134,7 @@ def index():
     cadastros_beneficiarios = []
     calculo_beneficiario_por_colaborador = {}
     valores_por_empresa_pedido = {}
+    ferias_por_colaborador_e_pedido = {}
     if aba in {"novo_pedido", "cadastro_beneficiarios"}:
         if aba == "novo_pedido":
             if tipo_beneficio_filtro:
@@ -190,6 +192,40 @@ def index():
     if aba == "novo_pedido" and tipo_beneficio_filtro:
         empresas_para_pedido = empresas_para_pedido.filter_by(produto=tipo_beneficio_filtro)
     empresas_para_pedido = empresas_para_pedido.order_by(PedidoTicketEmpresa.numero_pedido.desc(), PedidoTicketEmpresa.nome_empresa).limit(100).all()
+
+    if aba == "novo_pedido" and colaboradores and empresas_para_pedido:
+        periodos_competencia = [
+            (empresa_item.id, empresa_item.data_competencia_inicio, empresa_item.data_competencia_fim)
+            for empresa_item in empresas_para_pedido
+            if empresa_item.data_competencia_inicio and empresa_item.data_competencia_fim
+        ]
+        if periodos_competencia:
+            inicio_minimo = min(inicio for _, inicio, _ in periodos_competencia)
+            fim_maximo = max(fim for _, _, fim in periodos_competencia)
+            ferias_aprovadas = FeriasColaborador.query.filter(
+                FeriasColaborador.colaborador_id.in_([item.id for item in colaboradores]),
+                FeriasColaborador.aprovacao_status == "aprovada",
+                FeriasColaborador.inicio_ferias <= fim_maximo,
+                FeriasColaborador.fim_ferias >= inicio_minimo,
+            ).order_by(FeriasColaborador.inicio_ferias).all()
+            ferias_por_colaborador = {}
+            for ferias_item in ferias_aprovadas:
+                ferias_por_colaborador.setdefault(ferias_item.colaborador_id, []).append(ferias_item)
+            for empresa_id, inicio_competencia, fim_competencia in periodos_competencia:
+                for colaborador_id, periodos in ferias_por_colaborador.items():
+                    periodos_sobrepostos = [
+                        {
+                            "inicio": item.inicio_ferias.isoformat(),
+                            "fim": item.fim_ferias.isoformat(),
+                        }
+                        for item in periodos
+                        if item.inicio_ferias <= fim_competencia
+                        and item.fim_ferias >= inicio_competencia
+                    ]
+                    if periodos_sobrepostos:
+                        ferias_por_colaborador_e_pedido.setdefault(colaborador_id, {})[
+                            str(empresa_id)
+                        ] = periodos_sobrepostos
 
     if aba == "novo_pedido" and empresas_para_pedido:
         tabelas_valores = PedidoTicketTabelaValor.query.filter_by(ativo=True).all()
@@ -254,6 +290,7 @@ def index():
         tipo_beneficio_filtro=tipo_beneficio_filtro,
         calculo_beneficiario_por_colaborador=calculo_beneficiario_por_colaborador,
         valores_por_empresa_pedido=valores_por_empresa_pedido,
+        ferias_por_colaborador_e_pedido=ferias_por_colaborador_e_pedido,
         contratos_para_valores=db.session.query(
             PedidoTicketContrato.cnpj,
             PedidoTicketContrato.nome_empresa,
