@@ -265,9 +265,9 @@ def _validar_arquivo(conteudo, nome_arquivo):
     if not nome.lower().endswith(".txt"):
         raise CityTransportesPortalErro("O arquivo City deve possuir extensão .txt.")
     linhas = bytes(conteudo or b"").splitlines()
-    if not linhas or linhas[0].strip() != b"0200":
+    if not linhas or linhas[0].strip() != b"0800":
         raise CityTransportesPortalErro(
-            "O arquivo informado não possui o cabeçalho 0200 do layout City."
+            "O arquivo informado não possui o cabeçalho 0800 do layout City."
         )
     if len(linhas) - 1 > 5000:
         raise CityTransportesPortalErro(
