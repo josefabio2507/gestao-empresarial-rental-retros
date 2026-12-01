@@ -43,6 +43,8 @@ from app.departamento_pessoal.vale_transporte.services import (
     buscar_vinculos_colaborador,
     cancelar_pedido_vale_transporte,
     criar_pedido_vale_transporte,
+    atualizar_rascunho_pedido_vale_transporte,
+    gerar_pedido_vale_transporte,
     formatar_data_brl,
     formatar_moeda_brl,
     listar_empresas_transporte_ativas,
@@ -225,7 +227,7 @@ def pedidos():
     previa = None
     acao = request.values.get("acao", "").strip()
 
-    if request.method == "POST" and acao == "criar":
+    if request.method == "POST" and acao in {"criar", "salvar_rascunho"}:
         if not _pode("criar"):
             flash("Você não tem permissão para criar pedidos de Vale Transporte.", "danger")
             return redirect(url_for("main.acesso_negado"))
@@ -243,6 +245,7 @@ def pedidos():
             colaboradores_manuais_ids=filtros["colaboradores_manuais_ids"],
             colaboradores_excluidos_ids=request.form.getlist("colaboradores_excluidos_ids"),
             ajustes_itens=_ajustes_itens_form(),
+            salvar_rascunho=acao == "salvar_rascunho",
             criado_por_id=current_user.id if current_user.is_authenticated else None,
         )
 
@@ -252,9 +255,8 @@ def pedidos():
                 f"Pedido de Vale Transporte criado. ID: {pedido.id}.",
             )
             flash(mensagem, "success")
-            return redirect(
-                url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id)
-            )
+            destino = "editar_rascunho_pedido_vale_transporte" if pedido.status == "Rascunho" else "detalhes_pedido_vale_transporte"
+            return redirect(url_for(destino, pedido_id=pedido.id))
 
         flash(mensagem, "danger")
 
@@ -292,6 +294,59 @@ def pedidos():
         periodicidades_pagamento=PERIODICIDADES_PAGAMENTO,
         formatar_moeda_brl=formatar_moeda_brl,
         pode_criar=_pode("criar"),
+    )
+
+
+@vale_transporte_bp.route("/pedidos/<int:pedido_id>/rascunho", methods=["GET", "POST"])
+@module_permission_required("departamento_pessoal", "vale_transporte", "criar")
+def editar_rascunho_pedido_vale_transporte(pedido_id):
+    pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
+    if not pedido or pedido.status != "Rascunho":
+        flash("Rascunho não encontrado ou já gerado.", "warning")
+        return redirect(url_for("vale_transporte.listar_pedidos_vale_transporte"))
+
+    if request.method == "POST":
+        acao_rascunho = request.form.get("acao", "")
+        if acao_rascunho == "salvar_rascunho":
+            sucesso, mensagem = atualizar_rascunho_pedido_vale_transporte(
+                pedido,
+                competencia=request.form.get("competencia"),
+                data_inicial=request.form.get("data_inicial"),
+                data_final=request.form.get("data_final"),
+                quantidade_dias=request.form.get("quantidade_dias"),
+                empresa_transporte=request.form.get("empresa_transporte"),
+                prazo_pagamento=request.form.get("prazo_pagamento"),
+                ajustes_itens=_ajustes_itens_form(),
+                colaboradores_ids=request.form.getlist("colaboradores_ids"),
+            )
+            flash(mensagem, "success" if sucesso else "danger")
+        elif acao_rascunho == "gerar":
+            sucesso, mensagem = atualizar_rascunho_pedido_vale_transporte(
+                pedido,
+                competencia=request.form.get("competencia"),
+                data_inicial=request.form.get("data_inicial"),
+                data_final=request.form.get("data_final"),
+                quantidade_dias=request.form.get("quantidade_dias"),
+                empresa_transporte=request.form.get("empresa_transporte"),
+                prazo_pagamento=request.form.get("prazo_pagamento"),
+                ajustes_itens=_ajustes_itens_form(),
+                colaboradores_ids=request.form.getlist("colaboradores_ids"),
+            )
+            if sucesso:
+                sucesso, mensagem = gerar_pedido_vale_transporte(pedido)
+            flash(mensagem, "success" if sucesso else "danger")
+            if sucesso:
+                return redirect(url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id))
+
+    selecionados = {item.colaborador_id for item in pedido.itens if item.ativo}
+    return render_template(
+        "departamento_pessoal/vale_transporte/rascunho_form.html",
+        pedido=pedido,
+        colaboradores=listar_colaboradores_para_filtro_pedido(),
+        colaboradores_selecionados=selecionados,
+        empresas_transporte=listar_empresas_transporte_ativas(),
+        periodicidades_pagamento=PERIODICIDADES_PAGAMENTO,
+        formatar_moeda_brl=formatar_moeda_brl,
     )
 
 
