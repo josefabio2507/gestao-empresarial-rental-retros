@@ -255,7 +255,7 @@ def pedidos():
                 f"Pedido de Vale Transporte criado. ID: {pedido.id}.",
             )
             flash(mensagem, "success")
-            destino = "editar_rascunho_pedido_vale_transporte" if pedido.status == "Rascunho" else "detalhes_pedido_vale_transporte"
+            destino = "vale_transporte.editar_rascunho_pedido_vale_transporte" if pedido.status == "Rascunho" else "vale_transporte.detalhes_pedido_vale_transporte"
             return redirect(url_for(destino, pedido_id=pedido.id))
 
         flash(mensagem, "danger")
