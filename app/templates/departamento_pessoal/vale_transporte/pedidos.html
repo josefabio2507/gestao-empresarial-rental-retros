@@ -189,7 +189,6 @@
 
     {% if previa %}
         <form method="post" action="{{ url_for('vale_transporte.pedidos') }}">
-            <input type="hidden" name="acao" value="criar">
             <input type="hidden" name="competencia" value="{{ filtros.competencia }}">
             <input type="hidden" name="data_inicial" value="{{ filtros.data_inicial }}">
             <input type="hidden" name="data_final" value="{{ filtros.data_final }}">
