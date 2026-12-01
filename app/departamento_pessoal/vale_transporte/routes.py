@@ -321,7 +321,19 @@ def editar_rascunho_pedido_vale_transporte(pedido_id):
             )
             flash(mensagem, "success" if sucesso else "danger")
         elif acao_rascunho == "gerar":
-            sucesso, mensagem = gerar_pedido_vale_transporte(pedido)
+            sucesso, mensagem = atualizar_rascunho_pedido_vale_transporte(
+                pedido,
+                competencia=request.form.get("competencia"),
+                data_inicial=request.form.get("data_inicial"),
+                data_final=request.form.get("data_final"),
+                quantidade_dias=request.form.get("quantidade_dias"),
+                empresa_transporte=request.form.get("empresa_transporte"),
+                prazo_pagamento=request.form.get("prazo_pagamento"),
+                ajustes_itens=_ajustes_itens_form(),
+                colaboradores_ids=request.form.getlist("colaboradores_ids"),
+            )
+            if sucesso:
+                sucesso, mensagem = gerar_pedido_vale_transporte(pedido)
             flash(mensagem, "success" if sucesso else "danger")
             if sucesso:
                 return redirect(url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id))
