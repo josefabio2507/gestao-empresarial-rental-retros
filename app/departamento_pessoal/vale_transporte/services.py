@@ -1126,7 +1126,22 @@ def atualizar_rascunho_pedido_vale_transporte(
             raise ValueError("Inclua ao menos um colaborador no rascunho.")
         ajustes_itens = ajustes_itens or {}
         anteriores = {(item.colaborador_id, item.linha_onibus_id): item for item in pedido.itens}
-        novos = []
+        chaves_atuais = {(v.colaborador_id, v.linha_onibus_id) for v in vinculos}
+        for chave, item in anteriores.items():
+            if chave not in chaves_atuais:
+                pedido.itens.remove(item)
+        # Exclui as linhas removidas antes de inserir novos vínculos com a mesma chave única.
+        db.session.flush()
+
+        campos_item = (
+            "colaborador_id", "linha_onibus_id", "matricula_snapshot",
+            "nome_colaborador_snapshot", "equipe_snapshot",
+            "empresa_transporte_snapshot", "linha_transporte_snapshot",
+            "forma_pagamento", "tarifa_diaria", "quantidade_dias",
+            "valor_base", "valor_acrescimo", "valor_desconto", "valor_total",
+            "observacao", "city_aplicacao_snapshot",
+            "city_design_cartao_snapshot", "ativo",
+        )
         for vinculo in vinculos:
             chave = (vinculo.colaborador_id, vinculo.linha_onibus_id)
             antigo = anteriores.get(chave)
@@ -1139,14 +1154,19 @@ def atualizar_rascunho_pedido_vale_transporte(
             qtd = converter_quantidade_dias(ajuste.get("quantidade_dias", quantidade), "Quantidade de dias")
             acrescimo = parse_decimal_brasileiro_nao_negativo(ajuste.get("valor_acrescimo"), "Valor a Acrescentar")
             desconto = parse_decimal_brasileiro_nao_negativo(ajuste.get("valor_desconto"), "Valor a Descontar")
-            novos.append(montar_item_pedido(vinculo, qtd, acrescimo, desconto, ajuste.get("observacao", "")))
+            novo = montar_item_pedido(vinculo, qtd, acrescimo, desconto, ajuste.get("observacao", ""))
+            if antigo:
+                for campo in campos_item:
+                    setattr(antigo, campo, getattr(novo, campo))
+            else:
+                pedido.itens.append(novo)
+
         pedido.competencia = competencia
         pedido.data_inicial = data_inicio
         pedido.data_final = data_fim
         pedido.quantidade_dias_padrao = quantidade
         pedido.empresa_transporte_filtro = normalizar_filtro_opcional(empresa_transporte)
         pedido.prazo_pagamento = prazo
-        pedido.itens = novos
         db.session.commit()
         return True, "Rascunho atualizado com sucesso."
     except (ValueError, TypeError) as erro:
