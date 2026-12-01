@@ -986,6 +986,7 @@ def criar_pedido_vale_transporte(
     criado_por_id=None,
     colaboradores_manuais_ids=None,
     colaboradores_excluidos_ids=None,
+    salvar_rascunho=False,
 ):
     try:
         competencia, data_inicio, data_fim, quantidade, prazo = validar_cabecalho_pedido(
@@ -1034,26 +1035,10 @@ def criar_pedido_vale_transporte(
     empresa_transporte = normalizar_filtro_opcional(empresa_transporte)
     ajustes_itens = ajustes_itens or {}
 
-    if not vinculos:
+    if not vinculos and not salvar_rascunho:
         return False, "Nenhum colaborador encontrado para os filtros informados.", None
 
-    pedido_duplicado = buscar_pedido_duplicado(
-        competencia=competencia,
-        data_inicial=data_inicio,
-        data_final=data_fim,
-        equipe_id=int(equipe_id) if equipe_id else None,
-        colaborador_id=colaborador_resolvido.id if colaborador_resolvido else None,
-        forma_pagamento=forma_pagamento,
-        empresa_transporte=empresa_transporte,
-        prazo_pagamento=prazo,
-    )
-
-    if pedido_duplicado and not colaboradores_manuais:
-        return (
-            False,
-            "Já existe pedido ativo para esta competência, período e filtros.",
-            pedido_duplicado,
-        )
+    # Pedidos com mesma competência e período são permitidos: cada pedido recebe ID próprio.
 
     pedido = ValeTransportePedido(
         competencia=competencia,
@@ -1065,7 +1050,7 @@ def criar_pedido_vale_transporte(
         forma_pagamento_filtro=forma_pagamento,
         empresa_transporte_filtro=empresa_transporte,
         prazo_pagamento=prazo,
-        status=STATUS_PEDIDO_GERADO,
+        status=STATUS_PEDIDO_RASCUNHO if salvar_rascunho else STATUS_PEDIDO_GERADO,
         criado_por_id=criado_por_id,
     )
 
@@ -1105,13 +1090,75 @@ def criar_pedido_vale_transporte(
         db.session.rollback()
         return False, str(erro), None
 
-    if not pedido.itens:
+    if not pedido.itens and not salvar_rascunho:
         return False, "Não é possível criar pedido vazio.", None
 
     db.session.add(pedido)
     db.session.commit()
 
-    return True, "Pedido de Vale Transporte criado com sucesso.", pedido
+    mensagem = "Rascunho salvo" if salvar_rascunho else "Pedido de Vale Transporte criado"
+    return True, f"{mensagem} com sucesso.", pedido
+
+
+def pedido_vale_transporte_pode_ser_editado(pedido):
+    return bool(pedido and pedido.status == STATUS_PEDIDO_RASCUNHO)
+
+
+def atualizar_rascunho_pedido_vale_transporte(
+    pedido, competencia, data_inicial, data_final, quantidade_dias,
+    empresa_transporte=None, prazo_pagamento=None, ajustes_itens=None,
+    colaboradores_ids=None,
+):
+    if not pedido_vale_transporte_pode_ser_editado(pedido):
+        return False, "Somente pedidos em rascunho podem ser editados."
+    try:
+        competencia, data_inicio, data_fim, quantidade, prazo = validar_cabecalho_pedido(
+            competencia, data_inicial, data_final, quantidade_dias, prazo_pagamento
+        )
+        vinculos, _, _ = montar_vinculos_pedido_vale_transporte(
+            empresa_transporte=empresa_transporte, prazo_pagamento=prazo,
+            colaboradores_manuais_ids=colaboradores_ids or [],
+        )
+        if not vinculos:
+            raise ValueError("Inclua ao menos um colaborador no rascunho.")
+        ajustes_itens = ajustes_itens or {}
+        anteriores = {(item.colaborador_id, item.linha_onibus_id): item for item in pedido.itens}
+        novos = []
+        for vinculo in vinculos:
+            chave = (vinculo.colaborador_id, vinculo.linha_onibus_id)
+            antigo = anteriores.get(chave)
+            ajuste = dict(ajustes_itens.get(str(vinculo.id), {}))
+            if antigo:
+                ajuste.setdefault("quantidade_dias", antigo.quantidade_dias)
+                ajuste.setdefault("valor_acrescimo", str(antigo.valor_acrescimo))
+                ajuste.setdefault("valor_desconto", str(antigo.valor_desconto))
+                ajuste.setdefault("observacao", antigo.observacao or "")
+            qtd = converter_quantidade_dias(ajuste.get("quantidade_dias", quantidade), "Quantidade de dias")
+            acrescimo = parse_decimal_brasileiro_nao_negativo(ajuste.get("valor_acrescimo"), "Valor a Acrescentar")
+            desconto = parse_decimal_brasileiro_nao_negativo(ajuste.get("valor_desconto"), "Valor a Descontar")
+            novos.append(montar_item_pedido(vinculo, qtd, acrescimo, desconto, ajuste.get("observacao", "")))
+        pedido.competencia = competencia
+        pedido.data_inicial = data_inicio
+        pedido.data_final = data_fim
+        pedido.quantidade_dias_padrao = quantidade
+        pedido.empresa_transporte_filtro = normalizar_filtro_opcional(empresa_transporte)
+        pedido.prazo_pagamento = prazo
+        pedido.itens = novos
+        db.session.commit()
+        return True, "Rascunho atualizado com sucesso."
+    except (ValueError, TypeError) as erro:
+        db.session.rollback()
+        return False, str(erro)
+
+
+def gerar_pedido_vale_transporte(pedido):
+    if not pedido_vale_transporte_pode_ser_editado(pedido):
+        return False, "Somente pedidos em rascunho podem ser gerados."
+    if not any(item.ativo for item in pedido.itens):
+        return False, "Inclua ao menos um colaborador antes de gerar o pedido."
+    pedido.status = STATUS_PEDIDO_GERADO
+    db.session.commit()
+    return True, "Pedido gerado com sucesso."
 
 
 def cancelar_pedido_vale_transporte(pedido):
