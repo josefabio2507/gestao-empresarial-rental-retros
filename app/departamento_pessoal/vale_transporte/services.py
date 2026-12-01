@@ -1119,6 +1119,9 @@ def atualizar_rascunho_pedido_vale_transporte(
             empresa_transporte=empresa_transporte, prazo_pagamento=prazo,
             colaboradores_manuais_ids=colaboradores_ids or [],
         )
+        empresa_filtro = normalizar_filtro_opcional(empresa_transporte)
+        if empresa_filtro:
+            vinculos = [v for v in vinculos if v.linha_onibus.empresa_transporte == empresa_filtro]
         if not vinculos:
             raise ValueError("Inclua ao menos um colaborador no rascunho.")
         ajustes_itens = ajustes_itens or {}
@@ -1127,7 +1130,7 @@ def atualizar_rascunho_pedido_vale_transporte(
         for vinculo in vinculos:
             chave = (vinculo.colaborador_id, vinculo.linha_onibus_id)
             antigo = anteriores.get(chave)
-            ajuste = dict(ajustes_itens.get(str(vinculo.id), {}))
+            ajuste = dict(ajustes_itens.get(str(antigo.id), {}) if antigo else {})
             if antigo:
                 ajuste.setdefault("quantidade_dias", antigo.quantidade_dias)
                 ajuste.setdefault("valor_acrescimo", str(antigo.valor_acrescimo))
