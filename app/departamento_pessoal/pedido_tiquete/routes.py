@@ -127,6 +127,9 @@ def index():
     if aba not in abas:
         aba = "empresas"
     busca_colaborador = request.args.get("busca", "").strip()[:80]
+    equipe_id_filtro = request.args.get("equipe_id", type=int)
+    if equipe_id_filtro is not None and equipe_id_filtro <= 0:
+        equipe_id_filtro = None
     tipo_beneficio_filtro = request.args.get("tipo_beneficio", "").strip().upper()
     if tipo_beneficio_filtro not in PRODUTOS:
         tipo_beneficio_filtro = ""
@@ -158,6 +161,8 @@ def index():
             consulta_colaboradores = Colaborador.query.filter(Colaborador.ativo.is_(True))
             limite_colaboradores = 500
 
+        if aba == "novo_pedido" and equipe_id_filtro and consulta_colaboradores is not None:
+            consulta_colaboradores = consulta_colaboradores.filter(Equipe.id == equipe_id_filtro)
         if busca_colaborador and consulta_colaboradores is not None:
             termo = f"%{busca_colaborador}%"
             consulta_colaboradores = consulta_colaboradores.filter(or_(
@@ -287,6 +292,8 @@ def index():
         cadastros_beneficiarios=cadastros_beneficiarios,
         formatar_cpf=formatar_cpf,
         busca_colaborador=busca_colaborador,
+        equipes_para_filtro=Equipe.query.filter_by(ativo=True).order_by(Equipe.nome).all() if aba == "novo_pedido" else [],
+        equipe_id_filtro=equipe_id_filtro,
         tipo_beneficio_filtro=tipo_beneficio_filtro,
         calculo_beneficiario_por_colaborador=calculo_beneficiario_por_colaborador,
         valores_por_empresa_pedido=valores_por_empresa_pedido,
@@ -966,8 +973,8 @@ def criar_pedido_rascunho():
                     if not quantidade_texto.isdigit():
                         raise ValueError(f"Informe a quantidade de diárias de {nome}.")
                     quantidade_diarias = int(quantidade_texto)
-                    if not 1 <= quantidade_diarias <= 31:
-                        raise ValueError(f"A quantidade de diárias de {nome} deve estar entre 1 e 31.")
+                    if not 0 <= quantidade_diarias <= 31:
+                        raise ValueError(f"A quantidade de diárias de {nome} deve estar entre 0 e 31.")
                 if usa_cesta:
                     valor_cesta = tabela_valor.valor_cesta
                     if valor_cesta <= 0:
@@ -978,8 +985,8 @@ def criar_pedido_rascunho():
                 + valor_cesta
                 + valor_fixo_aplicado
             ).quantize(Decimal("0.01"))
-            if valor_centavos <= 0 or valor_centavos > Decimal("9999999999.99"):
-                raise ValueError(f"O valor mensal calculado para {nome} precisa ser maior que zero e dentro do limite.")
+            if valor_centavos < 0 or valor_centavos > Decimal("9999999999.99"):
+                raise ValueError(f"O valor mensal calculado para {nome} precisa estar dentro do limite.")
 
             parcelas_texto = request.form.get(f"numero_parcelas_{colaborador.id}", "").strip()
             if parcelas_texto and not parcelas_texto.isdigit():
