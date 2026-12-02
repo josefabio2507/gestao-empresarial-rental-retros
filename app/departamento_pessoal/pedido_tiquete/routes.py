@@ -127,9 +127,6 @@ def index():
     if aba not in abas:
         aba = "empresas"
     busca_colaborador = request.args.get("busca", "").strip()[:80]
-    equipe_id_filtro = request.args.get("equipe_id", type=int)
-    if equipe_id_filtro is not None and equipe_id_filtro <= 0:
-        equipe_id_filtro = None
     tipo_beneficio_filtro = request.args.get("tipo_beneficio", "").strip().upper()
     if tipo_beneficio_filtro not in PRODUTOS:
         tipo_beneficio_filtro = ""
@@ -161,8 +158,6 @@ def index():
             consulta_colaboradores = Colaborador.query.filter(Colaborador.ativo.is_(True))
             limite_colaboradores = 500
 
-        if aba == "novo_pedido" and equipe_id_filtro and consulta_colaboradores is not None:
-            consulta_colaboradores = consulta_colaboradores.filter(Equipe.id == equipe_id_filtro)
         if busca_colaborador and consulta_colaboradores is not None:
             termo = f"%{busca_colaborador}%"
             consulta_colaboradores = consulta_colaboradores.filter(or_(
@@ -293,7 +288,6 @@ def index():
         formatar_cpf=formatar_cpf,
         busca_colaborador=busca_colaborador,
         equipes_para_filtro=Equipe.query.filter_by(ativo=True).order_by(Equipe.nome).all() if aba == "novo_pedido" else [],
-        equipe_id_filtro=equipe_id_filtro,
         tipo_beneficio_filtro=tipo_beneficio_filtro,
         calculo_beneficiario_por_colaborador=calculo_beneficiario_por_colaborador,
         valores_por_empresa_pedido=valores_por_empresa_pedido,

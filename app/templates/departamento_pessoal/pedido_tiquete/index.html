@@ -403,7 +403,6 @@
         <div class="form-grid">
             <div class="form-group"><label for="busca">Nome, matrícula ou CPF</label><input id="busca" name="busca" value="{{ busca_colaborador }}" maxlength="80"></div>
             <div class="form-group"><label for="tipo_beneficio">Tipo de Benefício</label><select id="tipo_beneficio" name="tipo_beneficio" required><option value="" disabled {% if not tipo_beneficio_filtro %}selected{% endif %}>Selecione o tipo</option>{% for produto in produtos %}<option value="{{ produto }}" {% if tipo_beneficio_filtro == produto %}selected{% endif %}>{{ produto }}</option>{% endfor %}</select></div>
-            <div class="form-group"><label for="equipe_id">Equipe</label><select id="equipe_id" name="equipe_id"><option value="">Todas as equipes</option>{% for equipe in equipes_para_filtro %}<option value="{{ equipe.id }}" {% if equipe_id_filtro == equipe.id %}selected{% endif %}>{{ equipe.nome }}</option>{% endfor %}</select></div>
         </div>
         <p class="form-help">Escolha o benefício para listar somente colaboradores ativos com cadastro ativo desse tipo. O tipo deve corresponder ao produto do contrato.</p>
         <button class="btn btn-secondary" type="submit">Aplicar filtros</button>
@@ -418,10 +417,11 @@
         <p class="form-help">Nome, matrícula e CPF vêm do Cadastro de Colaboradores. A forma de cálculo vem do Cadastro de Beneficiários; diária e cesta vêm da tabela de valores vigente na data de crédito. Informe as diárias e o nascimento quando solicitados. Capacidade: {{ limite_beneficiarios }} colaboradores.</p>
         <p class="form-help">Se um colaborador aparecer como “Cálculo não definido”, use o link na linha para definir o cálculo. Para diária ou cesta, também é necessário cadastrar uma tabela vigente para o contrato e a data de crédito.</p>
         <p id="ticket-aviso-valores" class="form-help" role="status" hidden>Não há valores de diária/cesta vigentes para este contrato e data de crédito. Cadastre uma tabela vigente para formas com diária ou cesta; no cálculo somente fixo, informe o valor individual no Cadastro de Beneficiários.</p>
+        <div class="form-group" style="max-width: 320px; margin: 1rem 0"><label for="filtro-equipe-colaboradores">Filtrar lista por equipe</label><select id="filtro-equipe-colaboradores"><option value="">Todas as equipes</option>{% for equipe in equipes_para_filtro %}<option value="{{ equipe.id }}">{{ equipe.nome }}</option>{% endfor %}</select></div>
         <div class="table-wrapper"><table><thead><tr><th>Selecionar</th><th>Matrícula</th><th>Colaborador / cálculo</th><th>CPF</th><th>Equipe</th><th>Nascimento</th><th>Diárias</th><th>Valor diária</th><th>Cesta</th><th>Valor fixo</th><th>Valor mensal</th><th>Parcelas</th></tr></thead><tbody>
             {% for colaborador in colaboradores %}
             {% set calculo = calculo_beneficiario_por_colaborador.get(colaborador.id, {}) %}
-            <tr class="{% if colaborador.id in colaboradores_no_pedido %}muted{% endif %}" data-colaborador-id="{{ colaborador.id }}" data-tipo-calculo="{{ calculo.get('tipo_calculo', '') }}" data-valor-fixo="{{ calculo.get('valor_fixo_mensal', '0') }}" data-ferias-por-pedido='{{ ferias_por_colaborador_e_pedido.get(colaborador.id, {})|tojson|forceescape }}'>
+            <tr class="{% if colaborador.id in colaboradores_no_pedido %}muted{% endif %}" data-colaborador-id="{{ colaborador.id }}" data-equipe-id="{{ colaborador.equipe.id if colaborador.equipe else '' }}" data-tipo-calculo="{{ calculo.get('tipo_calculo', '') }}" data-valor-fixo="{{ calculo.get('valor_fixo_mensal', '0') }}" data-ferias-por-pedido='{{ ferias_por_colaborador_e_pedido.get(colaborador.id, {})|tojson|forceescape }}'>
                 <td><label><input class="pedido-colaborador-check" type="checkbox" name="colaborador_ids" value="{{ colaborador.id }}" data-bloqueado="{% if colaborador.id in colaboradores_no_pedido %}true{% else %}false{% endif %}" {% if colaborador.id in colaboradores_no_pedido %}disabled{% endif %}>Selecionar{% if colaborador.id in colaboradores_no_pedido %} (já incluído){% endif %}</label></td>
                 <td>{{ colaborador.cpf|replace('.', '')|replace('/', '')|replace('-', '') }}</td><td>{{ colaborador.nome }}<br><strong class="pedido-ferias-periodo" style="display:block;color:#a11b1b;font-weight:700;margin:.2rem 0" hidden></strong><br><small>{% if calculo.get('tipo_calculo') == 'DIARIA' %}Diária{% elif calculo.get('tipo_calculo') == 'CESTA' %}Cesta básica{% elif calculo.get('tipo_calculo') == 'CESTA_DIARIA' %}Cesta + diária{% elif calculo.get('tipo_calculo') == 'DIARIA_FIXO' %}Diária + fixo individual{% elif calculo.get('tipo_calculo') == 'FIXO' %}Fixo individual{% else %}Cálculo não definido{% endif %}</small><br><a class="pedido-configuracao-link" data-cadastro-url="{{ url_for('pedido_tiquete.index', aba='cadastro_beneficiarios', editar_calculo=calculo.get('cadastro_id')) }}" data-valores-url="{{ url_for('pedido_tiquete.index', aba='valores') }}" href="#" hidden>Resolver configuração</a></td><td>{{ colaborador.cpf }}</td><td>{{ colaborador.equipe.nome }}</td>
                 <td><input class="pedido-colaborador-input" data-tipo="nascimento" type="date" value="{{ colaborador.data_nascimento.isoformat() if colaborador.data_nascimento else '' }}" name="data_nascimento_{{ colaborador.id }}" max="{{ data_hoje }}" aria-label="Nascimento de {{ colaborador.nome }}" disabled></td>
@@ -444,6 +444,7 @@
         const politicas = {{ valores_por_empresa_pedido|tojson }};
         const linhas = Array.from(document.querySelectorAll("#form-novo-pedido tbody tr"));
         const checks = Array.from(document.querySelectorAll(".pedido-colaborador-check"));
+        const filtroEquipe = document.getElementById("filtro-equipe-colaboradores");
         const dinheiro = new Intl.NumberFormat("pt-BR", {style:"currency",currency:"BRL"});
         const atualizarUnidades = () => {
             const cnpj = empresa?.selectedOptions?.[0]?.dataset?.cnpj || "";
@@ -453,6 +454,13 @@
                 const disponivel = !cnpj || opcao.dataset.cnpj === cnpj;
                 opcao.hidden = !disponivel;
                 if (!disponivel && opcao.selected) unidade.value = "";
+            });
+        };
+        const filtrarEquipes = () => {
+            const equipeId = filtroEquipe?.value || "";
+            linhas.forEach((linha) => {
+                if (!linha.dataset.colaboradorId) return;
+                linha.hidden = Boolean(equipeId && linha.dataset.equipeId !== equipeId);
             });
         };
         const atualizarTotais = () => {
@@ -485,7 +493,7 @@
                 const valorCesta = cesta && politica ? Number(politica.valor_cesta || 0) : 0;
                 const politicaValida = (!diario || valorDiaria > 0) && (!cesta || valorCesta > 0);
                 const formaValida = !!calculo && (!fixo || valorIndividual > 0);
-                const pronto = formaValida && (!(diario || cesta) || !empresa?.value || politicaValida);
+                const pronto = formaValida && (!(diario || cesta) || (!!empresa?.value && politicaValida));
                 const bloqueado = check.dataset.bloqueado === "true";
                 check.disabled = bloqueado || !pronto;
                 const linkConfiguracao = linha.querySelector(".pedido-configuracao-link");
@@ -530,7 +538,13 @@
                 if (saidaDiaria) saidaDiaria.textContent = diario ? (politica ? dinheiro.format(valorDiaria) : "Sem tabela") : "—";
                 if (saidaCesta) saidaCesta.textContent = cesta ? (politica ? dinheiro.format(valorCesta) : "Sem tabela") : "—";
                 if (saidaFixo) saidaFixo.textContent = fixo ? dinheiro.format(valorFixo) : "—";
-                if (saidaMensal) saidaMensal.textContent = dinheiro.format(subtotal);
+                if (saidaMensal) {
+                    if ((diario || cesta) && !empresa?.value) saidaMensal.textContent = "Selecione o pedido";
+                    else if ((diario || cesta) && !politicaValida) saidaMensal.textContent = "Sem tabela";
+                    else if (diario && !dias?.value) saidaMensal.textContent = "Informe as diárias";
+                    else if (!formaValida) saidaMensal.textContent = "Configure o cálculo";
+                    else saidaMensal.textContent = dinheiro.format(subtotal);
+                }
 
                 if (formaValida && (diario || cesta) && empresa?.value && !politicaValida) requerPolitica = true;
                 if (check.checked) {
@@ -545,6 +559,7 @@
             if (qtd) qtd.textContent = String(quantidade);
             if (soma) soma.textContent = dinheiro.format(total);
         };
+        filtroEquipe?.addEventListener("change", filtrarEquipes);
         checks.forEach((check) => check.addEventListener("change", atualizarTotais));
         document.querySelectorAll('[data-tipo="diarias"]').forEach((campo) => campo.addEventListener("input", atualizarTotais));
         empresa?.addEventListener("change", () => { atualizarUnidades(); atualizarTotais(); });
