@@ -25,7 +25,7 @@ def test_aviso_inclui_assunto_e_dados_dos_dois_periodos():
     assert "Esta é uma mensagem automática. Não é necessário responder." in corpo
 
 
-def test_envio_permanence_desabilitado_por_padrao(monkeypatch):
+def test_envio_permanece_desabilitado_por_padrao(monkeypatch):
     monkeypatch.delenv("FERIAS_EMAIL_AUTOMATICO_ENABLED", raising=False)
     monkeypatch.setattr(
         ferias_email_service,
