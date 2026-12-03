@@ -3,8 +3,6 @@
 import os
 from datetime import timedelta
 
-from flask import current_app
-
 from app.services.email_service import enviar_email, smtp_configurado
 
 
