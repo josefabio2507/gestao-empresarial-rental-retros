@@ -8,7 +8,7 @@ Enviar automaticamente e-mails à Gerência, ao RH e à Segurança do Trabalho n
 - Enviar uma mensagem individual por colaborador/período, com nome, matrícula, período aquisitivo, período de gozo, último dia e data prevista de retorno (dia seguinte).
 - Mesmo que vários colaboradores terminem as férias no mesmo dia, cada um recebe seu próprio e-mail.
 - Não enviar ao colaborador nesta versão.
-- Evitar duplicidades após retries, reinicializações ou múltiplas instâncias; registrar sucesso e falha.
+- Evitar duplicidades após retries, reinicializações ou múltiplas instâncias; registrar sucesso/falha.
 
 ## Fora do MVP
 - Lembretes antes do fim das férias.
@@ -37,39 +37,39 @@ Enviar automaticamente e-mails à Gerência, ao RH e à Segurança do Trabalho n
 - GitHub/Render: PR, merge e deploy; manter automação desligada.
 
 ### Etapa 3 — Agendamento e prevenção de duplicidade
-- Integrar ao scheduler de férias, executando diariamente no horário definido.
+- Integrar ao scheduler de férias, executando a partir das 08:00 no fuso de São Paulo.
 - Implementar registro persistente e processamento seguro com múltiplas instâncias.
-- Registrar falhas SMTP sem marcar como enviado; permitir nova tentativa sem duplicar envios concluídos.
+- Registrar sucesso/falha e impedir reenvio automático do mesmo período. Como o SMTP pode retornar erro depois de aceitar uma mensagem, falhas ficam para conferência manual; não há repetição automática de resultado incerto.
 - Validar férias aprovadas, canceladas, pendentes e já notificadas.
-- Migration somente se necessária para registro idempotente.
+- Migration cria a tabela de controle idempotente e é aplicada no deploy.
 - GitHub/Render: PR, validação, merge e deploy com flag desligada.
 
 ### Etapa 4 — Homologação controlada
-- Validar mensagem, destinatários, horário, fuso, regras de elegibilidade, envio individual, duplicidade, reinício e falhas SMTP.
-- Usar dados de férias fictícios e caixas de teste; não enviar testes aos destinatários reais.
+- Validar mensagem, destinatários configuráveis, horário, fuso, regras de elegibilidade, envio individual, duplicidade, reinício e falha SMTP.
+- Usar dados fictícios e SMTP simulado; nenhum teste é enviado aos destinatários reais.
 - Registrar evidências e checklist.
 - GitHub/Render: PR, validação, merge e deploy da etapa.
 
 ### Etapa 5 — Ativação e acompanhamento em produção
-- Configurar variáveis seguras no Render e ativar somente após homologação aprovada.
-- Acompanhar logs e o primeiro envio; confirmar recebimento.
+- Configurar destinatários como variável de ambiente no Render e ativar após homologação.
+- Acompanhar logs e primeiro envio; confirmar recebimento.
 - Documentar desativação e recuperação.
 - GitHub/Render: PR final, merge, deploy e confirmação da operação.
 
 ## Critérios de aceite
-1. Envio individual no dia final de cada período aprovado e não cancelado.
+1. Aviso individual no último dia correto para cada período aprovado e não cancelado.
 2. Assunto contém o nome do colaborador.
 3. Corpo contém matrícula, período aquisitivo, período de gozo, indicação de último dia, retorno previsto e aviso de mensagem automática sem necessidade de resposta.
 4. Vários colaboradores com término no mesmo dia recebem mensagens separadas.
 5. Não há duplicidade após múltiplas execuções ou reinício.
-6. Falhas ficam registradas e podem ser reprocessadas sem duplicar mensagens entregues.
+6. Falhas são registradas e não geram reenvio automático incerto; novas tentativas exigem conferência manual.
 7. Flag desativa a automação sem afetar o módulo de férias ou outros módulos.
 8. Logs e configuração não expõem credenciais SMTP.
 
 ## Variáveis de ambiente previstas
 - `FERIAS_EMAIL_AUTOMATICO_ENABLED` — inicia como `false`.
 - `FERIAS_EMAIL_DESTINATARIOS` — endereços de Gerência, RH e Segurança do Trabalho configurados como segredo no Render.
-- `FERIAS_EMAIL_HORARIO` — horário local de envio.
+- Horário configurado no código como 08:00, fuso `America/Sao_Paulo`.
 - Reutilizar `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_TLS`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD` e `MAIL_DEFAULT_SENDER`.
 
 ## Ciclo obrigatório por etapa
