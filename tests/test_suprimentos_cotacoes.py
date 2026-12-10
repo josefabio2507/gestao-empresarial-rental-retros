@@ -973,6 +973,8 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         self.assertIn("Placa do veiculo: ABC1D23", mensagem_whatsapp)
         self.assertIn("Justificativa: COMPRAR FILTROS", mensagem_whatsapp)
         self.assertIn("Observacoes: MANUTENCAO PREVENTIVA", mensagem_whatsapp)
+        self.assertIn("Tipo de pagamento: Faturado", mensagem_whatsapp)
+        self.assertIn("Forma de pagamento: Boleto", mensagem_whatsapp)
         self.assertIn("FORNECEDOR TESTE LTDA", mensagem_whatsapp)
         self.assertTrue(sucesso_link)
         self.assertEqual("Link do WhatsApp gerado com sucesso.", mensagem_link)
