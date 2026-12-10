@@ -3310,22 +3310,45 @@ def _ordem_financeira_cotacao(cotacao):
 
 def linhas_pagamento_whatsapp_aprovacao_cotacao(cotacao):
     ordem = _ordem_financeira_cotacao(cotacao)
-    tipo_pagamento = getattr(ordem, "tipo_pagamento_financeiro", None) or "nao informado"
-    forma_pagamento = getattr(ordem, "forma_pagamento_financeiro", None) or "nao informada"
+    propostas_selecionadas = [proposta for proposta in cotacao.propostas if proposta.selecionada] if cotacao else []
+    formas_pagamento = {
+        proposta.forma_pagamento
+        for proposta in propostas_selecionadas
+        if proposta.forma_pagamento
+    }
+    cartoes_credito = {
+        proposta.cartao_credito_id
+        for proposta in propostas_selecionadas
+        if proposta.cartao_credito_id
+    }
+    forma_pagamento = next(iter(formas_pagamento)) if len(formas_pagamento) == 1 else None
+    forma_pagamento = forma_pagamento or getattr(ordem, "forma_pagamento_financeiro", None)
+    forma_pagamento = forma_pagamento or ("varias formas" if len(formas_pagamento) > 1 else "nao informada")
+    tipo_pagamento = getattr(ordem, "tipo_pagamento_financeiro", None)
+    if not tipo_pagamento:
+        if formas_pagamento == {"Cartao de Credito"}:
+            tipo_pagamento = "Cartao de Credito"
+        elif formas_pagamento and "Cartao de Credito" not in formas_pagamento:
+            tipo_pagamento = "Faturado"
+    tipo_pagamento = tipo_pagamento or "nao informado"
     linhas = [
         f"Tipo de pagamento: {tipo_pagamento}",
         f"Forma de pagamento: {forma_pagamento}",
     ]
 
-    pagamento_cartao = tipo_pagamento == "Cartao de Credito" or forma_pagamento == "Cartao de Credito"
+    pagamento_cartao = tipo_pagamento == "Cartao de Credito" or "Cartao de Credito" in formas_pagamento
     if pagamento_cartao:
         cartao = getattr(ordem, "cartao_credito", None) if ordem else None
         if cartao:
             linhas.append(f"Cartao: {cartao.identificacao_segura}")
+        elif len(cartoes_credito) == 1:
+            cartao = db.session.get(FinanceiroCartaoCredito, next(iter(cartoes_credito)))
+            linhas.append(f"Cartao: {cartao.identificacao_segura}" if cartao else "Cartao: nao informado")
         else:
             linhas.append("Cartao: nao informado")
 
     return linhas
+
 def gerar_mensagem_whatsapp_aprovacao_cotacao(cotacao):
     token = gerar_token_aprovacao_publica_cotacao(cotacao)
     selecionadas = [proposta for proposta in cotacao.propostas if proposta.selecionada]
