@@ -3348,6 +3348,7 @@ def linhas_pagamento_whatsapp_aprovacao_cotacao(cotacao):
             linhas.append("Cartao: nao informado")
 
     return linhas
+
 def gerar_mensagem_whatsapp_aprovacao_cotacao(cotacao):
     token = gerar_token_aprovacao_publica_cotacao(cotacao)
     selecionadas = [proposta for proposta in cotacao.propostas if proposta.selecionada]
