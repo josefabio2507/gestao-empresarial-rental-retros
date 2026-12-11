@@ -3857,7 +3857,9 @@ def enviar_cotacao_para_aprovacao(cotacao, usuario):
         if item.id not in selecionadas
     ]
 
-$1
+    if itens_sem_vencedor:
+        return False, "Selecione uma proposta vencedora para todos os itens antes de enviar para aprovacao."
+
     if cotacao.tipo_pagamento_financeiro not in TIPOS_PAGAMENTO_FINANCEIRO_OC:
         return False, "Informe o tipo de pagamento da cotacao antes de enviar para aprovacao."
     if cotacao.forma_pagamento_financeiro not in FORMAS_PAGAMENTO_FINANCEIRO_OC:
@@ -3985,7 +3987,9 @@ def reprovar_cotacao_por_link_publico(cotacao, form_data=None):
 
 
 def gerar_ordens_compra_cotacao(cotacao, usuario, form_data=None):
-$1
+    if cotacao.status != STATUS_COTACAO_APROVADA:
+        return False, "Somente cotacoes aprovadas podem gerar ordem de compra.", []
+
     if (
         cotacao.tipo_pagamento_financeiro not in TIPOS_PAGAMENTO_FINANCEIRO_OC
         or cotacao.forma_pagamento_financeiro not in FORMAS_PAGAMENTO_FINANCEIRO_OC
