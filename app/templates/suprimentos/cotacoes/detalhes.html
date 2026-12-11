@@ -271,6 +271,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function atualizarCartao() {
         const exigeCartao = tipoPagamento.value === "Cartao de Credito";
+        if (exigeCartao) {
+            formaPagamento.value = "Cartao de Credito";
+        } else if (formaPagamento.value === "Cartao de Credito") {
+            formaPagamento.value = "";
+        }
         cartaoGroup.hidden = !exigeCartao;
         cartaoSelect.required = exigeCartao;
         if (!exigeCartao) cartaoSelect.value = "";
