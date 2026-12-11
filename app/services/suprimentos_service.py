@@ -3099,23 +3099,32 @@ def opcoes_frete_por_fornecedor_cotacao(cotacao):
     return sorted(opcoes, key=lambda item: item["fornecedor"])
 
 
-def validar_pagamento_proposta(form_data):
-    forma_pagamento = texto(form_data.get("forma_pagamento")) or "Boleto"
+def salvar_pagamento_cotacao(cotacao, form_data):
+    if not cotacao or not cotacao.pode_editar:
+        return False, "Somente cotacoes abertas ou reprovadas podem alterar o pagamento."
+
+    tipo_pagamento = texto(form_data.get("tipo_pagamento_financeiro"))
+    forma_pagamento = texto(form_data.get("forma_pagamento_financeiro"))
+    if tipo_pagamento not in TIPOS_PAGAMENTO_FINANCEIRO_OC:
+        return False, "Selecione o tipo de pagamento da cotacao."
     if forma_pagamento not in FORMAS_PAGAMENTO_FINANCEIRO_OC:
-        return False, "Forma de pagamento invalida.", None, None
+        return False, "Selecione a forma de pagamento da cotacao."
+    if (tipo_pagamento == "Cartao de Credito") != (forma_pagamento == "Cartao de Credito"):
+        return False, "Tipo e forma de pagamento devem ser compativeis."
 
-    cartao_credito_id = inteiro_ou_none(form_data.get("cartao_credito_id"))
-    if forma_pagamento == "Cartao de Credito":
-        if not cartao_credito_id:
-            return False, "Selecione o cartao de credito.", None, None
-
-        cartao = FinanceiroCartaoCredito.query.get(cartao_credito_id)
+    cartao_id = inteiro_ou_none(form_data.get("cartao_credito_id"))
+    if tipo_pagamento == "Cartao de Credito":
+        cartao = db.session.get(FinanceiroCartaoCredito, cartao_id) if cartao_id else None
         if not cartao or not cartao.ativo:
-            return False, "Selecione um cartao de credito ativo.", None, None
+            return False, "Selecione um cartao de credito ativo."
     else:
-        cartao_credito_id = None
+        cartao_id = None
 
-    return True, "", forma_pagamento, cartao_credito_id
+    cotacao.tipo_pagamento_financeiro = tipo_pagamento
+    cotacao.forma_pagamento_financeiro = forma_pagamento
+    cotacao.cartao_credito_id = cartao_id
+    db.session.commit()
+    return True, "Dados de pagamento da cotacao salvos com sucesso."
 
 
 def grupos_propostas_detalhes_cotacao(cotacao):
@@ -3310,42 +3319,30 @@ def _ordem_financeira_cotacao(cotacao):
 
 def linhas_pagamento_whatsapp_aprovacao_cotacao(cotacao):
     ordem = _ordem_financeira_cotacao(cotacao)
-    propostas_selecionadas = [proposta for proposta in cotacao.propostas if proposta.selecionada] if cotacao else []
-    formas_pagamento = {
-        proposta.forma_pagamento
-        for proposta in propostas_selecionadas
-        if proposta.forma_pagamento
-    }
-    cartoes_credito = {
-        proposta.cartao_credito_id
-        for proposta in propostas_selecionadas
-        if proposta.cartao_credito_id
-    }
-    forma_pagamento = next(iter(formas_pagamento)) if len(formas_pagamento) == 1 else None
-    forma_pagamento = forma_pagamento or getattr(ordem, "forma_pagamento_financeiro", None)
-    forma_pagamento = forma_pagamento or ("varias formas" if len(formas_pagamento) > 1 else "nao informada")
-    tipo_pagamento = getattr(ordem, "tipo_pagamento_financeiro", None)
-    if not tipo_pagamento:
-        if formas_pagamento == {"Cartao de Credito"}:
-            tipo_pagamento = "Cartao de Credito"
-        elif formas_pagamento and "Cartao de Credito" not in formas_pagamento:
-            tipo_pagamento = "Faturado"
-    tipo_pagamento = tipo_pagamento or "nao informado"
+    forma_pagamento = (
+        getattr(cotacao, "forma_pagamento_financeiro", None)
+        or getattr(ordem, "forma_pagamento_financeiro", None)
+        or "nao informada"
+    )
+    tipo_pagamento = (
+        getattr(cotacao, "tipo_pagamento_financeiro", None)
+        or getattr(ordem, "tipo_pagamento_financeiro", None)
+        or "nao informado"
+    )
     linhas = [
         f"Tipo de pagamento: {tipo_pagamento}",
         f"Forma de pagamento: {forma_pagamento}",
     ]
 
-    pagamento_cartao = tipo_pagamento == "Cartao de Credito" or "Cartao de Credito" in formas_pagamento
-    if pagamento_cartao:
-        cartao = getattr(ordem, "cartao_credito", None) if ordem else None
-        if cartao:
-            linhas.append(f"Cartao: {cartao.identificacao_segura}")
-        elif len(cartoes_credito) == 1:
-            cartao = db.session.get(FinanceiroCartaoCredito, next(iter(cartoes_credito)))
-            linhas.append(f"Cartao: {cartao.identificacao_segura}" if cartao else "Cartao: nao informado")
-        else:
-            linhas.append("Cartao: nao informado")
+    if tipo_pagamento == "Cartao de Credito":
+        cartao = getattr(cotacao, "cartao_credito", None) or (
+            getattr(ordem, "cartao_credito", None) if ordem else None
+        )
+        linhas.append(
+            f"Cartao: {cartao.identificacao_segura}"
+            if cartao
+            else "Cartao: nao informado"
+        )
 
     return linhas
 
@@ -3518,10 +3515,6 @@ def salvar_propostas_cotacao(form_data, cotacao):
     if not fornecedor or not fornecedor.ativo:
         return False, "Fornecedor e obrigatorio.", []
 
-    pagamento_valido, mensagem_pagamento, forma_pagamento, cartao_credito_id = validar_pagamento_proposta(form_data)
-    if not pagamento_valido:
-        return False, mensagem_pagamento, []
-
     precos = {}
     for item in itens:
         preco_unitario = decimal_ou_none(form_data.get(f"preco_unitario_{item.id}"))
@@ -3602,8 +3595,8 @@ def salvar_propostas_cotacao(form_data, cotacao):
             proposta.valor_frete = valor_frete if indice == 0 else Decimal("0.00")
             proposta.prazo_entrega_dias = prazo_entrega_dias
             proposta.condicao_pagamento = condicao_pagamento
-            proposta.forma_pagamento = forma_pagamento
-            proposta.cartao_credito_id = cartao_credito_id
+            proposta.forma_pagamento = None
+            proposta.cartao_credito_id = None
             proposta.observacoes = observacoes
 
             if proposta.selecionada:
@@ -3643,10 +3636,6 @@ def salvar_proposta_cotacao(form_data, cotacao):
 
     if not fornecedor or not fornecedor.ativo:
         return False, "Fornecedor e obrigatorio.", None
-
-    pagamento_valido, mensagem_pagamento, forma_pagamento, cartao_credito_id = validar_pagamento_proposta(form_data)
-    if not pagamento_valido:
-        return False, mensagem_pagamento, None
 
     vinculo = SuprimentosFornecedorItem.query.filter_by(
         fornecedor_id=fornecedor.id,
@@ -3700,8 +3689,8 @@ def salvar_proposta_cotacao(form_data, cotacao):
         valor_frete=valor_frete_proposta,
         prazo_entrega_dias=prazo_entrega_dias,
         condicao_pagamento=condicao_pagamento,
-        forma_pagamento=forma_pagamento,
-        cartao_credito_id=cartao_credito_id,
+        forma_pagamento=None,
+        cartao_credito_id=None,
         observacoes=observacoes,
         ativo=True,
     )
@@ -3868,8 +3857,19 @@ def enviar_cotacao_para_aprovacao(cotacao, usuario):
         if item.id not in selecionadas
     ]
 
-    if itens_sem_vencedor:
-        return False, "Selecione uma proposta vencedora para todos os itens antes de enviar para aprovacao."
+$1
+    if cotacao.tipo_pagamento_financeiro not in TIPOS_PAGAMENTO_FINANCEIRO_OC:
+        return False, "Informe o tipo de pagamento da cotacao antes de enviar para aprovacao."
+    if cotacao.forma_pagamento_financeiro not in FORMAS_PAGAMENTO_FINANCEIRO_OC:
+        return False, "Informe a forma de pagamento da cotacao antes de enviar para aprovacao."
+    if (cotacao.tipo_pagamento_financeiro == "Cartao de Credito") != (
+        cotacao.forma_pagamento_financeiro == "Cartao de Credito"
+    ):
+        return False, "Tipo e forma de pagamento da cotacao devem ser compativeis."
+    if cotacao.tipo_pagamento_financeiro == "Cartao de Credito":
+        cartao = db.session.get(FinanceiroCartaoCredito, cotacao.cartao_credito_id) if cotacao.cartao_credito_id else None
+        if not cartao or not cartao.ativo:
+            return False, "Selecione um cartao de credito ativo para a cotacao."
 
     fornecedores_vencedores = {proposta.fornecedor_id for proposta in selecionadas.values()}
     if cotacao.frete_fornecedor_id and cotacao.frete_fornecedor_id not in fornecedores_vencedores:
@@ -3985,8 +3985,12 @@ def reprovar_cotacao_por_link_publico(cotacao, form_data=None):
 
 
 def gerar_ordens_compra_cotacao(cotacao, usuario, form_data=None):
-    if cotacao.status != STATUS_COTACAO_APROVADA:
-        return False, "Somente cotacoes aprovadas podem gerar ordem de compra.", []
+$1
+    if (
+        cotacao.tipo_pagamento_financeiro not in TIPOS_PAGAMENTO_FINANCEIRO_OC
+        or cotacao.forma_pagamento_financeiro not in FORMAS_PAGAMENTO_FINANCEIRO_OC
+    ):
+        return False, "A cotacao precisa ter tipo e forma de pagamento preenchidos.", []
 
     existentes = [
         ordem
@@ -4050,23 +4054,8 @@ def gerar_ordens_compra_cotacao(cotacao, usuario, form_data=None):
                 if proposta.condicao_pagamento
             }
         )
-        formas_pagamento = {
-            proposta.forma_pagamento
-            for proposta in propostas
-            if proposta.forma_pagamento
-        }
-        cartoes_credito = {
-            proposta.cartao_credito_id
-            for proposta in propostas
-            if proposta.cartao_credito_id
-        }
-        forma_pagamento = next(iter(formas_pagamento)) if len(formas_pagamento) == 1 else None
-        cartao_credito_id = next(iter(cartoes_credito)) if len(cartoes_credito) == 1 else None
-        tipo_pagamento_financeiro = (
-            "Cartao de Credito"
-            if forma_pagamento == "Cartao de Credito"
-            else None
-        )
+        forma_pagamento = cotacao.forma_pagamento_financeiro
+        tipo_pagamento_financeiro = cotacao.tipo_pagamento_financeiro
         ordem = SuprimentosOrdemCompra(
             numero=gerar_numero_ordem_compra(),
             cotacao_id=cotacao.id,
@@ -4093,7 +4082,7 @@ def gerar_ordens_compra_cotacao(cotacao, usuario, form_data=None):
             ),
             tipo_pagamento_financeiro=tipo_pagamento_financeiro,
             forma_pagamento_financeiro=forma_pagamento,
-            cartao_credito_id=cartao_credito_id if forma_pagamento == "Cartao de Credito" else None,
+            cartao_credito_id=cotacao.cartao_credito_id if forma_pagamento == "Cartao de Credito" else None,
             status=STATUS_ORDEM_COMPRA_GERADA,
             status_financeiro=STATUS_FINANCEIRO_PENDENTE,
             previsao_vencimento=previsao_vencimento,
