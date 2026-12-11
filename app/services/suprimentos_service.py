@@ -3341,7 +3341,7 @@ def link_aprovacao_publica_cotacao(token):
 
 
 def gerar_token_aprovacao_publica_cotacao(cotacao):
-    token = secrets.token_urlsafe(40)
+    token = secrets.token_urlsafe(16)
     validade_dias = inteiro_ou_none(
         current_app.config.get("SUPRIMENTOS_APROVACAO_PUBLICA_VALIDADE_DIAS")
     ) or 7
