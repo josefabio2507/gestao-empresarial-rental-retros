@@ -521,7 +521,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             cotacao,
             {
                 "tipo_pagamento_financeiro": "Cartao de Credito",
-                "forma_pagamento_financeiro": "Cartao de Credito",
+                "forma_pagamento_financeiro": "Boleto",
                 "modalidade_pagamento": "À vista",
                 "cartao_credito_id": str(cartao.id),
             },
