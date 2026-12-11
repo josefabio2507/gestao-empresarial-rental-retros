@@ -21,6 +21,43 @@
         <p><strong>Observacoes:</strong> {{ cotacao.observacoes or "-" }}</p>
     </div>
 
+    <form class="form-card" method="POST" action="{{ url_for('suprimentos_cotacoes.salvar_pagamento', cotacao_id=cotacao.id) }}">
+        <h2>Pagamento da cotacao</h2>
+        <p>Essas informacoes se aplicam a todos os itens e propostas desta cotacao.</p>
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="tipo_pagamento_financeiro">Tipo de pagamento</label>
+                <select id="tipo_pagamento_financeiro" name="tipo_pagamento_financeiro" required {% if not cotacao.pode_editar %}disabled{% endif %}>
+                    <option value="">Selecione</option>
+                    {% for tipo in tipos_pagamento %}
+                        <option value="{{ tipo }}" {% if cotacao.tipo_pagamento_financeiro == tipo %}selected{% endif %}>{{ tipo }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="forma_pagamento_financeiro">Forma de pagamento</label>
+                <select id="forma_pagamento_financeiro" name="forma_pagamento_financeiro" required {% if not cotacao.pode_editar %}disabled{% endif %}>
+                    <option value="">Selecione</option>
+                    {% for forma in formas_pagamento %}
+                        <option value="{{ forma }}" {% if cotacao.forma_pagamento_financeiro == forma %}selected{% endif %}>{{ forma }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group" id="cotacao_cartao_credito_group" hidden>
+                <label for="cotacao_cartao_credito_id">Cartao de credito</label>
+                <select id="cotacao_cartao_credito_id" name="cartao_credito_id" {% if not cotacao.pode_editar %}disabled{% endif %}>
+                    <option value="">Selecione</option>
+                    {% for cartao in cartoes_credito %}
+                        <option value="{{ cartao.id }}" {% if cotacao.cartao_credito_id == cartao.id %}selected{% endif %}>{{ cartao.nome }} | {{ cartao.ultimos_4_digitos or "-" }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        {% if cotacao.pode_editar %}
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar pagamento da cotacao</button></div>
+        {% endif %}
+    </form>
+
     {% if cotacao.pode_editar %}
         <div class="form-card">
             <h2>Enviar requisicao aos fornecedores</h2>
@@ -119,24 +156,6 @@
                     <label for="condicao_pagamento">Condicao de pagamento</label>
                     <input id="condicao_pagamento" name="condicao_pagamento" maxlength="160" data-uppercase>
                 </div>
-                <div class="form-group">
-                    <label for="forma_pagamento">Forma de pagamento</label>
-                    <select id="forma_pagamento" name="forma_pagamento" required>
-                        <option value="">Selecione</option>
-                        {% for forma in formas_pagamento %}
-                            <option value="{{ forma }}">{{ forma }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="form-group" id="cartao_credito_group" hidden>
-                    <label for="cartao_credito_id">Cartao de credito</label>
-                    <select id="cartao_credito_id" name="cartao_credito_id">
-                        <option value="">Selecione</option>
-                        {% for cartao in cartoes_credito %}
-                            <option value="{{ cartao.id }}">{{ cartao.nome }} | {{ cartao.ultimos_4_digitos or "-" }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
             </div>
             <div class="form-group">
                 <label for="observacoes">Observacoes</label>
@@ -160,8 +179,6 @@
                     <th>Total da proposta</th>
                     <th>Prazo</th>
                     <th>Condicao</th>
-                    <th>Forma de pagamento</th>
-                    <th>Cartao</th>
                     {% if cotacao.pode_editar %}<th>Acoes</th>{% endif %}
                 </tr>
             </thead>
@@ -181,8 +198,6 @@
                             {% endif %}
                             <td>{{ linha.prazo if linha.prazo is not none else "-" }}</td>
                             <td>{{ linha.condicao or "-" }}</td>
-                            <td>{{ linha.forma_pagamento or "-" }}</td>
-                            <td>{{ linha.cartao_credito.nome ~ " | " ~ (linha.cartao_credito.ultimos_4_digitos or "-") if linha.cartao_credito else "-" }}</td>
                             {% if cotacao.pode_editar %}
                                 <td class="col-acoes">
                                     {% if linha.proposta_id %}
@@ -197,7 +212,7 @@
                         </tr>
                     {% endfor %}
                 {% else %}
-                    <tr><td class="empty-state" colspan="{{ 11 if cotacao.pode_editar else 10 }}">Nenhuma proposta registrada.</td></tr>
+                    <tr><td class="empty-state" colspan="{{ 9 if cotacao.pode_editar else 8 }}">Nenhuma proposta registrada.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -219,22 +234,25 @@
 </section>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-    const formaPagamento = document.getElementById("forma_pagamento");
-    const cartaoGroup = document.getElementById("cartao_credito_group");
-    const cartaoSelect = document.getElementById("cartao_credito_id");
+    const tipoPagamento = document.getElementById("tipo_pagamento_financeiro");
+    const formaPagamento = document.getElementById("forma_pagamento_financeiro");
+    const cartaoGroup = document.getElementById("cotacao_cartao_credito_group");
+    const cartaoSelect = document.getElementById("cotacao_cartao_credito_id");
 
-    if (!formaPagamento || !cartaoGroup || !cartaoSelect) return;
+    if (!tipoPagamento || !formaPagamento || !cartaoGroup || !cartaoSelect) return;
 
     function atualizarCartao() {
-        const exigeCartao = formaPagamento.value === "Cartao de Credito";
+        const exigeCartao = tipoPagamento.value === "Cartao de Credito";
         cartaoGroup.hidden = !exigeCartao;
         cartaoSelect.required = exigeCartao;
         if (!exigeCartao) cartaoSelect.value = "";
     }
 
+    tipoPagamento.addEventListener("change", atualizarCartao);
     formaPagamento.addEventListener("change", atualizarCartao);
     atualizarCartao();
 });
 </script>
 {% endblock %}
+
 
