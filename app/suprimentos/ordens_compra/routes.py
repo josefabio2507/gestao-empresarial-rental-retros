@@ -525,6 +525,12 @@ def gerar_por_cotacao(cotacao_id):
 
     flash(mensagem, "danger")
 
+    if (
+        mensagem == "A cotacao precisa ter os dados de pagamento preenchidos."
+        or mensagem == "A cotacao precisa ter a quantidade de parcelas informada."
+    ):
+        return redirect(url_for("suprimentos_cotacoes.detalhes", cotacao_id=cotacao.id))
+
     if ordens:
         return redirect(url_for("suprimentos_ordens_compra.detalhes", ordem_id=ordens[0].id))
 

@@ -1643,6 +1643,19 @@ def buscar_ordens_compra_cotacao(cotacao):
     )
 
 
+def cotacao_pode_editar_pagamento(cotacao):
+    if not cotacao:
+        return False
+    if cotacao.pode_editar:
+        return True
+    if cotacao.status != STATUS_COTACAO_APROVADA:
+        return False
+    return not any(
+        ordem.status != STATUS_ORDEM_COMPRA_CANCELADA
+        for ordem in buscar_ordens_compra_cotacao(cotacao)
+    )
+
+
 def buscar_cotacoes_aprovadas_sem_ordem_compra(numero=None):
     numero = texto(numero).upper()
     query = SuprimentosCotacao.query.filter(
@@ -3101,8 +3114,8 @@ def opcoes_frete_por_fornecedor_cotacao(cotacao):
 
 
 def salvar_pagamento_cotacao(cotacao, form_data):
-    if not cotacao or not cotacao.pode_editar:
-        return False, "Somente cotacoes abertas ou reprovadas podem alterar o pagamento."
+    if not cotacao_pode_editar_pagamento(cotacao):
+        return False, "Somente cotacoes abertas, reprovadas ou aprovadas sem ordem de compra ativa podem alterar o pagamento."
 
     tipo_pagamento = texto(form_data.get("tipo_pagamento_financeiro"))
     forma_pagamento = texto(form_data.get("forma_pagamento_financeiro"))
