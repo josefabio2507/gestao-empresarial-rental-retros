@@ -3107,6 +3107,8 @@ def salvar_pagamento_cotacao(cotacao, form_data):
     tipo_pagamento = texto(form_data.get("tipo_pagamento_financeiro"))
     forma_pagamento = texto(form_data.get("forma_pagamento_financeiro"))
     modalidade_pagamento = texto(form_data.get("modalidade_pagamento"))
+    if tipo_pagamento == "Cartao de Credito":
+        forma_pagamento = "Cartao de Credito"
     if tipo_pagamento not in TIPOS_PAGAMENTO_FINANCEIRO_OC:
         return False, "Selecione o tipo de pagamento da cotacao."
     if forma_pagamento not in FORMAS_PAGAMENTO_FINANCEIRO_OC:
