@@ -18,6 +18,7 @@ from app.services.suprimentos_service import (
     buscar_fornecedores_ativos,
     buscar_por_id,
     cancelar_cotacao,
+    cotacao_pode_editar_pagamento,
     encerrar_cotacao,
     enviar_cotacao_para_aprovacao,
     enviar_email_solicitacao_cotacao_fornecedor,
@@ -372,6 +373,7 @@ def detalhes(cotacao_id):
         tipos_pagamento=TIPOS_PAGAMENTO_FINANCEIRO_OC,
         modalidades_pagamento=MODALIDADES_PAGAMENTO_COTACAO,
         resumo_pagamento=resumo_pagamento_cotacao(cotacao),
+        pode_editar_pagamento=cotacao_pode_editar_pagamento(cotacao),
         cartoes_credito=(
             FinanceiroCartaoCredito.query
             .filter_by(ativo=True)
