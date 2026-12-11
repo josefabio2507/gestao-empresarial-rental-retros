@@ -3022,6 +3022,14 @@ class SuprimentosCotacao(db.Model):
     )
     status = db.Column(db.String(30), default="Aberta", nullable=False, index=True)
     observacoes = db.Column(db.Text, nullable=True)
+    tipo_pagamento_financeiro = db.Column(db.String(30), nullable=True, index=True)
+    forma_pagamento_financeiro = db.Column(db.String(30), nullable=True, index=True)
+    cartao_credito_id = db.Column(
+        db.Integer,
+        db.ForeignKey("financeiro_cartoes_credito.id"),
+        nullable=True,
+        index=True,
+    )
     aberta_em = db.Column(db.DateTime, default=agora_brasil, nullable=False)
     encerrada_em = db.Column(db.DateTime, nullable=True)
     enviada_aprovacao_em = db.Column(db.DateTime, nullable=True)
@@ -3071,6 +3079,7 @@ class SuprimentosCotacao(db.Model):
     )
 
     requisicao = db.relationship("SuprimentosRequisicaoCompra")
+    cartao_credito = db.relationship("FinanceiroCartaoCredito")
     criado_por = db.relationship("Usuario", foreign_keys=[criado_por_usuario_id])
     aprovada_por = db.relationship("Usuario", foreign_keys=[aprovada_por_usuario_id])
     aprovador = db.relationship("Usuario", foreign_keys=[aprovador_usuario_id])
