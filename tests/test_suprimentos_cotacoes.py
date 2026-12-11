@@ -48,6 +48,7 @@ from app.services.suprimentos_service import (
     montar_mapa_comparativo_cotacao,
     reprovar_cotacao,
     salvar_cotacao,
+    salvar_pagamento_cotacao,
     salvar_proposta_cotacao,
     salvar_propostas_cotacao,
     salvar_requisicao_compra,
@@ -198,6 +199,11 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         db.session.remove()
         db.drop_all()
         self.contexto.pop()
+
+    def _definir_pagamento_cotacao(self, cotacao, tipo="Faturado", forma="Boleto"):
+        cotacao.tipo_pagamento_financeiro = tipo
+        cotacao.forma_pagamento_financeiro = forma
+        db.session.commit()
 
     def _autenticar(self, usuario):
         with self.client.session_transaction() as sessao:
@@ -491,7 +497,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         self.assertIn("Ja existe proposta deste fornecedor", mensagem)
         self.assertEqual(1, SuprimentosCotacaoProposta.query.filter_by(cotacao_id=cotacao.id).count())
 
-    def test_registro_em_lote_salva_forma_e_cartao_de_credito(self):
+    def test_pagamento_e_cadastrado_na_cotacao_e_nao_nas_propostas(self):
         cartao = FinanceiroCartaoCredito(
             nome="Cartao Compras",
             banco="Banco Teste",
@@ -507,6 +513,15 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             {"requisicao_id": str(self.requisicao.id)},
             self.admin,
         )
+        sucesso, mensagem = salvar_pagamento_cotacao(
+            cotacao,
+            {
+                "tipo_pagamento_financeiro": "Cartao de Credito",
+                "forma_pagamento_financeiro": "Cartao de Credito",
+                "cartao_credito_id": str(cartao.id),
+            },
+        )
+        self.assertTrue(sucesso, mensagem)
         sucesso, mensagem, propostas = salvar_propostas_cotacao(
             {
                 "fornecedor_id": str(self.fornecedor.id),
@@ -518,8 +533,11 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         )
 
         self.assertTrue(sucesso, mensagem)
-        self.assertEqual("Cartao de Credito", propostas[0].forma_pagamento)
-        self.assertEqual(cartao.id, propostas[0].cartao_credito_id)
+        self.assertEqual("Cartao de Credito", cotacao.tipo_pagamento_financeiro)
+        self.assertEqual("Cartao de Credito", cotacao.forma_pagamento_financeiro)
+        self.assertEqual(cartao.id, cotacao.cartao_credito_id)
+        self.assertIsNone(propostas[0].forma_pagamento)
+        self.assertIsNone(propostas[0].cartao_credito_id)
 
     def test_registro_em_lote_substitui_proposta_selecionada_sem_bloquear(self):
         _, _, cotacao = salvar_cotacao(
@@ -955,6 +973,15 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
 
         selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
         sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
+        self.assertFalse(sucesso)
+        self.assertEqual("Informe o tipo de pagamento da cotacao antes de enviar para aprovacao.", mensagem)
+        cotacao.tipo_pagamento_financeiro = "Faturado"
+        db.session.commit()
+        sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
+        self.assertFalse(sucesso)
+        self.assertEqual("Informe a forma de pagamento da cotacao antes de enviar para aprovacao.", mensagem)
+        self._definir_pagamento_cotacao(cotacao)
+        sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
 
         self.assertTrue(sucesso)
         self.assertEqual("Cotacao enviada para aprovacao com sucesso.", mensagem)
@@ -994,7 +1021,14 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             cotacao,
         )
         selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
+        self._definir_pagamento_cotacao(cotacao)
         self._autenticar(self.admin)
+
+        resposta_pagamento = self.client.post(
+            f"/suprimentos/cotacoes/{cotacao.id}/pagamento",
+            data={"tipo_pagamento_financeiro": "Faturado", "forma_pagamento_financeiro": "Boleto"},
+        )
+        self.assertEqual(302, resposta_pagamento.status_code)
 
         resposta = self.client.post(f"/suprimentos/cotacoes/{cotacao.id}/whatsapp-aprovacao")
 
@@ -1020,6 +1054,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             cotacao,
         )
         selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
+        self._definir_pagamento_cotacao(cotacao)
 
         sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
 
@@ -1041,6 +1076,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             cotacao,
         )
         selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
+        self._definir_pagamento_cotacao(cotacao)
         enviar_cotacao_para_aprovacao(cotacao, self.admin)
 
         sucesso, mensagem = aprovar_cotacao(
@@ -1070,6 +1106,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             cotacao,
         )
         selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
+        self._definir_pagamento_cotacao(cotacao)
         enviar_cotacao_para_aprovacao(cotacao, self.admin)
 
         sucesso, mensagem = aprovar_cotacao(cotacao, self.usuario, {"observacoes_aprovacao": "aprovado"})
@@ -1092,6 +1129,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             cotacao,
         )
         selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
+        self._definir_pagamento_cotacao(cotacao)
         enviar_cotacao_para_aprovacao(cotacao, self.admin)
 
         sucesso, mensagem = reprovar_cotacao(cotacao, self.admin, {})
@@ -1125,6 +1163,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             cotacao,
         )
         selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
+        self._definir_pagamento_cotacao(cotacao)
         enviar_cotacao_para_aprovacao(cotacao, self.admin)
         reprovar_cotacao(
             cotacao,
@@ -1161,3 +1200,4 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
