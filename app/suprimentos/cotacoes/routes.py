@@ -24,6 +24,7 @@ from app.services.suprimentos_service import (
     formatar_moeda_brl,
     formatar_decimal_brasil,
     FORMAS_PAGAMENTO_FINANCEIRO_OC,
+    TIPOS_PAGAMENTO_FINANCEIRO_OC,
     fornecedor_disponivel_para_cotacao,
     fornecedores_disponiveis_para_cotacao,
     grupos_propostas_detalhes_cotacao,
@@ -38,6 +39,7 @@ from app.services.suprimentos_service import (
     remover_proposta_cotacao,
     resumo_fretes_por_fornecedor_cotacao,
     salvar_cotacao,
+    salvar_pagamento_cotacao,
     salvar_propostas_cotacao,
     selecionar_frete_fornecedor_cotacao,
     selecionar_proposta_vencedora,
@@ -365,6 +367,7 @@ def detalhes(cotacao_id):
         fornecedores_registrados=buscar_fornecedores_ativos(),
         fornecedores_cotacao=fornecedores_disponiveis_para_cotacao(cotacao),
         formas_pagamento=FORMAS_PAGAMENTO_FINANCEIRO_OC,
+        tipos_pagamento=TIPOS_PAGAMENTO_FINANCEIRO_OC,
         cartoes_credito=(
             FinanceiroCartaoCredito.query
             .filter_by(ativo=True)
@@ -375,6 +378,20 @@ def detalhes(cotacao_id):
         formatar_moeda_brl=formatar_moeda_brl,
         formatar_decimal_brasil=formatar_decimal_brasil,
     )
+
+
+@suprimentos_cotacoes_bp.route("/<int:cotacao_id>/pagamento", methods=["POST"])
+@login_required
+@module_permission_required("suprimentos", "cotacoes", "editar")
+def salvar_pagamento(cotacao_id):
+    cotacao = buscar_por_id(SuprimentosCotacao, cotacao_id)
+    if not cotacao:
+        flash("Cotacao nao encontrada.", "warning")
+        return redirect(url_for("suprimentos_cotacoes.listar"))
+
+    sucesso, mensagem = salvar_pagamento_cotacao(cotacao, request.form)
+    flash(mensagem, "success" if sucesso else "danger")
+    return redirect(url_for("suprimentos_cotacoes.detalhes", cotacao_id=cotacao.id))
 
 
 @suprimentos_cotacoes_bp.route("/<int:cotacao_id>/mapa-comparativo")
@@ -493,3 +510,4 @@ def cancelar(cotacao_id):
     sucesso, mensagem = cancelar_cotacao(cotacao)
     flash(mensagem, "success" if sucesso else "danger")
     return redirect(url_for("suprimentos_cotacoes.detalhes", cotacao_id=cotacao.id))
+
