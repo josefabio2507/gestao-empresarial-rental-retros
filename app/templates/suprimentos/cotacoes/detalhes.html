@@ -24,10 +24,13 @@
     <form class="form-card" id="pagamento_cotacao_form" data-total-centavos="{{ resumo_pagamento.total_centavos }}" method="POST" action="{{ url_for('suprimentos_cotacoes.salvar_pagamento', cotacao_id=cotacao.id) }}">
         <h2>Pagamento da cotacao</h2>
         <p>Essas informacoes se aplicam a todos os itens e propostas desta cotacao.</p>
+        {% if cotacao.status == "Aprovada" and pode_editar_pagamento %}
+            <p class="text-muted">Complete os dados de pagamento para liberar a geracao da primeira ordem de compra. A aprovacao comercial da cotacao sera mantida.</p>
+        {% endif %}
         <div class="form-grid">
             <div class="form-group">
                 <label for="tipo_pagamento_financeiro">Tipo de pagamento</label>
-                <select id="tipo_pagamento_financeiro" name="tipo_pagamento_financeiro" required {% if not cotacao.pode_editar %}disabled{% endif %}>
+                <select id="tipo_pagamento_financeiro" name="tipo_pagamento_financeiro" required {% if not pode_editar_pagamento %}disabled{% endif %}>
                     <option value="">Selecione</option>
                     {% for tipo in tipos_pagamento %}
                         <option value="{{ tipo }}" {% if cotacao.tipo_pagamento_financeiro == tipo %}selected{% endif %}>{{ tipo }}</option>
@@ -36,7 +39,7 @@
             </div>
             <div class="form-group">
                 <label for="forma_pagamento_financeiro">Forma de pagamento</label>
-                <select id="forma_pagamento_financeiro" name="forma_pagamento_financeiro" required {% if not cotacao.pode_editar %}disabled{% endif %}>
+                <select id="forma_pagamento_financeiro" name="forma_pagamento_financeiro" required {% if not pode_editar_pagamento %}disabled{% endif %}>
                     <option value="">Selecione</option>
                     {% for forma in formas_pagamento %}
                         <option value="{{ forma }}" {% if cotacao.forma_pagamento_financeiro == forma %}selected{% endif %}>{{ forma }}</option>
@@ -45,7 +48,7 @@
             </div>
             <div class="form-group" id="cotacao_cartao_credito_group" hidden>
                 <label for="cotacao_cartao_credito_id">Cartao de credito</label>
-                <select id="cotacao_cartao_credito_id" name="cartao_credito_id" {% if not cotacao.pode_editar %}disabled{% endif %}>
+                <select id="cotacao_cartao_credito_id" name="cartao_credito_id" {% if not pode_editar_pagamento %}disabled{% endif %}>
                     <option value="">Selecione</option>
                     {% for cartao in cartoes_credito %}
                         <option value="{{ cartao.id }}" {% if cotacao.cartao_credito_id == cartao.id %}selected{% endif %}>{{ cartao.nome }} | {{ cartao.ultimos_4_digitos or "-" }}</option>
@@ -55,7 +58,7 @@
 
             <div class="form-group">
                 <label for="modalidade_pagamento">Modalidade de pagamento</label>
-                <select id="modalidade_pagamento" name="modalidade_pagamento" required {% if not cotacao.pode_editar %}disabled{% endif %}>
+                <select id="modalidade_pagamento" name="modalidade_pagamento" required {% if not pode_editar_pagamento %}disabled{% endif %}>
                     <option value="">Selecione</option>
                     {% for modalidade in modalidades_pagamento %}
                         <option value="{{ modalidade }}" {% if cotacao.modalidade_pagamento == modalidade %}selected{% endif %}>{{ modalidade }}</option>
@@ -64,14 +67,14 @@
             </div>
             <div class="form-group" id="quantidade_parcelas_group" hidden>
                 <label for="quantidade_parcelas">Quantidade de parcelas</label>
-                <input id="quantidade_parcelas" name="quantidade_parcelas" type="number" min="2" step="1" value="{{ cotacao.quantidade_parcelas or '' }}" {% if not cotacao.pode_editar %}disabled{% endif %}>
+                <input id="quantidade_parcelas" name="quantidade_parcelas" type="number" min="2" step="1" value="{{ cotacao.quantidade_parcelas or '' }}" {% if not pode_editar_pagamento %}disabled{% endif %}>
             </div>
             <div class="form-group">
                 <label id="valor_pagamento_calculado_label" for="valor_pagamento_calculado">{{ resumo_pagamento.rotulo }}</label>
                 <input id="valor_pagamento_calculado" value="{{ resumo_pagamento.valor_calculado }}" readonly aria-live="polite">
             </div>
         </div>
-        {% if cotacao.pode_editar %}
+        {% if pode_editar_pagamento %}
             <div class="form-actions"><button class="btn btn-primary" type="submit">Salvar pagamento da cotacao</button></div>
         {% endif %}
     </form>
