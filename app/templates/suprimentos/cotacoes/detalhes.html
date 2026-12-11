@@ -21,7 +21,7 @@
         <p><strong>Observacoes:</strong> {{ cotacao.observacoes or "-" }}</p>
     </div>
 
-    <form class="form-card" method="POST" action="{{ url_for('suprimentos_cotacoes.salvar_pagamento', cotacao_id=cotacao.id) }}">
+    <form class="form-card" id="pagamento_cotacao_form" data-total-centavos="{{ resumo_pagamento.total_centavos }}" method="POST" action="{{ url_for('suprimentos_cotacoes.salvar_pagamento', cotacao_id=cotacao.id) }}">
         <h2>Pagamento da cotacao</h2>
         <p>Essas informacoes se aplicam a todos os itens e propostas desta cotacao.</p>
         <div class="form-grid">
@@ -51,6 +51,24 @@
                         <option value="{{ cartao.id }}" {% if cotacao.cartao_credito_id == cartao.id %}selected{% endif %}>{{ cartao.nome }} | {{ cartao.ultimos_4_digitos or "-" }}</option>
                     {% endfor %}
                 </select>
+            </div>
+
+            <div class="form-group">
+                <label for="modalidade_pagamento">Modalidade de pagamento</label>
+                <select id="modalidade_pagamento" name="modalidade_pagamento" required {% if not cotacao.pode_editar %}disabled{% endif %}>
+                    <option value="">Selecione</option>
+                    {% for modalidade in modalidades_pagamento %}
+                        <option value="{{ modalidade }}" {% if cotacao.modalidade_pagamento == modalidade %}selected{% endif %}>{{ modalidade }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group" id="quantidade_parcelas_group" hidden>
+                <label for="quantidade_parcelas">Quantidade de parcelas</label>
+                <input id="quantidade_parcelas" name="quantidade_parcelas" type="number" min="2" step="1" value="{{ cotacao.quantidade_parcelas or '' }}" {% if not cotacao.pode_editar %}disabled{% endif %}>
+            </div>
+            <div class="form-group">
+                <label id="valor_pagamento_calculado_label" for="valor_pagamento_calculado">{{ resumo_pagamento.rotulo }}</label>
+                <input id="valor_pagamento_calculado" value="{{ resumo_pagamento.valor_calculado }}" readonly aria-live="polite">
             </div>
         </div>
         {% if cotacao.pode_editar %}
@@ -234,12 +252,22 @@
 </section>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    const pagamentoForm = document.getElementById("pagamento_cotacao_form");
     const tipoPagamento = document.getElementById("tipo_pagamento_financeiro");
     const formaPagamento = document.getElementById("forma_pagamento_financeiro");
     const cartaoGroup = document.getElementById("cotacao_cartao_credito_group");
     const cartaoSelect = document.getElementById("cotacao_cartao_credito_id");
+    const modalidadePagamento = document.getElementById("modalidade_pagamento");
+    const parcelasGroup = document.getElementById("quantidade_parcelas_group");
+    const parcelasInput = document.getElementById("quantidade_parcelas");
+    const valorLabel = document.getElementById("valor_pagamento_calculado_label");
+    const valorInput = document.getElementById("valor_pagamento_calculado");
 
     if (!tipoPagamento || !formaPagamento || !cartaoGroup || !cartaoSelect) return;
+
+    function moedaCentavos(centavos) {
+        return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(centavos / 100);
+    }
 
     function atualizarCartao() {
         const exigeCartao = tipoPagamento.value === "Cartao de Credito";
@@ -248,9 +276,44 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!exigeCartao) cartaoSelect.value = "";
     }
 
+    function atualizarParcelamento() {
+        if (!pagamentoForm || !modalidadePagamento || !parcelasGroup || !parcelasInput || !valorLabel || !valorInput) return;
+        const modalidade = modalidadePagamento.value;
+        const parcelado = modalidade === "Parcelado";
+        const totalCentavos = Number(pagamentoForm.dataset.totalCentavos || 0);
+        parcelasGroup.hidden = !parcelado;
+        parcelasInput.required = parcelado;
+        valorLabel.textContent = parcelado ? "Valor das parcelas" : "Valor total da cotacao";
+
+        if (modalidade === "À vista") {
+            valorInput.value = moedaCentavos(totalCentavos);
+            return;
+        }
+        if (!parcelado) {
+            valorInput.value = "";
+            return;
+        }
+
+        const quantidade = Number.parseInt(parcelasInput.value, 10);
+        if (!Number.isInteger(quantidade) || quantidade < 2) {
+            valorInput.value = "Informe ao menos 2 parcelas";
+            return;
+        }
+        const valorParcelaCentavos = Math.floor((totalCentavos + Math.floor(quantidade / 2)) / quantidade);
+        const valorUltimaParcelaCentavos = totalCentavos - valorParcelaCentavos * (quantidade - 1);
+        if (valorParcelaCentavos === valorUltimaParcelaCentavos) {
+            valorInput.value = `${quantidade}x de ${moedaCentavos(valorParcelaCentavos)}`;
+        } else {
+            valorInput.value = `${quantidade - 1}x de ${moedaCentavos(valorParcelaCentavos)}; última de ${moedaCentavos(valorUltimaParcelaCentavos)}`;
+        }
+    }
+
     tipoPagamento.addEventListener("change", atualizarCartao);
     formaPagamento.addEventListener("change", atualizarCartao);
+    if (modalidadePagamento) modalidadePagamento.addEventListener("change", atualizarParcelamento);
+    if (parcelasInput) parcelasInput.addEventListener("input", atualizarParcelamento);
     atualizarCartao();
+    atualizarParcelamento();
 });
 </script>
 {% endblock %}
