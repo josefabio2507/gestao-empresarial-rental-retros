@@ -1880,12 +1880,9 @@ def _subcentro_veiculo_ordem(ordem):
 
 
 def _descricao_titulo_ordem_compra(ordem, indice):
-    partes = [f"ORDEM DE COMPRA {ordem.numero}"]
-    observacoes_financeiras = (ordem.observacoes_financeiras or "").strip()
-    if observacoes_financeiras:
-        partes.append(observacoes_financeiras)
-    partes.append(f"PARCELA {indice}/{ordem.numero_parcelas_financeiro}")
-    return " - ".join(partes)
+    # Observações financeiras ficam no campo próprio (Text). Incluí-las aqui
+    # ultrapassa o limite de 220 caracteres da descrição do título.
+    return f"ORDEM DE COMPRA {ordem.numero} - PARCELA {indice}/{ordem.numero_parcelas_financeiro}"
 
 
 def gerar_contas_pagar_ordem_compra(ordem, usuario=None):
