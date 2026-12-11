@@ -48,6 +48,7 @@ from app.services.suprimentos_service import (
     montar_mapa_comparativo_cotacao,
     reprovar_cotacao,
     salvar_cotacao,
+    cotacao_pode_editar_pagamento,
     salvar_pagamento_cotacao,
     salvar_proposta_cotacao,
     salvar_propostas_cotacao,
@@ -544,6 +545,31 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         self.assertEqual("À vista", cotacao.modalidade_pagamento)
         self.assertIsNone(propostas[0].forma_pagamento)
         self.assertIsNone(propostas[0].cartao_credito_id)
+
+
+    def test_cotacao_aprovada_sem_oc_permite_complementar_pagamento(self):
+        _, _, cotacao = salvar_cotacao(
+            {"requisicao_id": str(self.requisicao.id)},
+            self.admin,
+        )
+        cotacao.status = STATUS_COTACAO_APROVADA
+        db.session.commit()
+
+        self.assertTrue(cotacao_pode_editar_pagamento(cotacao))
+        sucesso, mensagem = salvar_pagamento_cotacao(
+            cotacao,
+            {
+                "tipo_pagamento_financeiro": "Faturado",
+                "forma_pagamento_financeiro": "Boleto",
+                "modalidade_pagamento": "À vista",
+            },
+        )
+
+        self.assertTrue(sucesso, mensagem)
+        self.assertEqual(STATUS_COTACAO_APROVADA, cotacao.status)
+        self.assertEqual("Faturado", cotacao.tipo_pagamento_financeiro)
+        self.assertEqual("Boleto", cotacao.forma_pagamento_financeiro)
+        self.assertEqual("À vista", cotacao.modalidade_pagamento)
 
 
     def test_pagamento_parcelado_exige_quantidade_e_informa_valores_na_aprovacao(self):
