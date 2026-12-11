@@ -200,9 +200,13 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         db.drop_all()
         self.contexto.pop()
 
-    def _definir_pagamento_cotacao(self, cotacao, tipo="Faturado", forma="Boleto"):
+    def _definir_pagamento_cotacao(
+        self, cotacao, tipo="Faturado", forma="Boleto", modalidade="À vista", parcelas=None
+    ):
         cotacao.tipo_pagamento_financeiro = tipo
         cotacao.forma_pagamento_financeiro = forma
+        cotacao.modalidade_pagamento = modalidade
+        cotacao.quantidade_parcelas = parcelas
         db.session.commit()
 
     def _autenticar(self, usuario):
@@ -518,6 +522,7 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
             {
                 "tipo_pagamento_financeiro": "Cartao de Credito",
                 "forma_pagamento_financeiro": "Cartao de Credito",
+                "modalidade_pagamento": "À vista",
                 "cartao_credito_id": str(cartao.id),
             },
         )
@@ -536,8 +541,58 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         self.assertEqual("Cartao de Credito", cotacao.tipo_pagamento_financeiro)
         self.assertEqual("Cartao de Credito", cotacao.forma_pagamento_financeiro)
         self.assertEqual(cartao.id, cotacao.cartao_credito_id)
+        self.assertEqual("À vista", cotacao.modalidade_pagamento)
         self.assertIsNone(propostas[0].forma_pagamento)
         self.assertIsNone(propostas[0].cartao_credito_id)
+
+
+    def test_pagamento_parcelado_exige_quantidade_e_informa_valores_na_aprovacao(self):
+        _, _, cotacao = salvar_cotacao(
+            {"requisicao_id": str(self.requisicao.id)},
+            self.admin,
+        )
+        _, _, proposta = salvar_proposta_cotacao(
+            {
+                "requisicao_item_id": str(self.requisicao_item.id),
+                "fornecedor_id": str(self.fornecedor.id),
+                "preco_unitario": "15,50",
+            },
+            cotacao,
+        )
+        selecionar_proposta_vencedora({"proposta_id": str(proposta.id)}, cotacao, self.admin)
+
+        sucesso, mensagem = salvar_pagamento_cotacao(
+            cotacao,
+            {
+                "tipo_pagamento_financeiro": "Faturado",
+                "forma_pagamento_financeiro": "Boleto",
+                "modalidade_pagamento": "Parcelado",
+                "quantidade_parcelas": "1",
+            },
+        )
+        self.assertFalse(sucesso)
+        self.assertEqual("Informe pelo menos 2 parcelas para pagamento parcelado.", mensagem)
+
+        sucesso, mensagem = salvar_pagamento_cotacao(
+            cotacao,
+            {
+                "tipo_pagamento_financeiro": "Faturado",
+                "forma_pagamento_financeiro": "Boleto",
+                "modalidade_pagamento": "Parcelado",
+                "quantidade_parcelas": "3",
+            },
+        )
+        self.assertTrue(sucesso, mensagem)
+        sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
+        self.assertTrue(sucesso, mensagem)
+
+        mensagem_aprovacao = gerar_mensagem_whatsapp_aprovacao_cotacao(cotacao)
+        self.assertIn("Modalidade de pagamento: Parcelado", mensagem_aprovacao)
+        self.assertIn("Quantidade de parcelas: 3", mensagem_aprovacao)
+        self.assertIn(
+            "Valor das parcelas: 2x de R$ 10,33; ultima parcela de R$ 10,34",
+            mensagem_aprovacao,
+        )
 
     def test_registro_em_lote_substitui_proposta_selecionada_sem_bloquear(self):
         _, _, cotacao = salvar_cotacao(
@@ -980,6 +1035,11 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
         self.assertFalse(sucesso)
         self.assertEqual("Informe a forma de pagamento da cotacao antes de enviar para aprovacao.", mensagem)
+        cotacao.forma_pagamento_financeiro = "Boleto"
+        db.session.commit()
+        sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
+        self.assertFalse(sucesso)
+        self.assertEqual("Informe a modalidade de pagamento da cotacao antes de enviar para aprovacao.", mensagem)
         self._definir_pagamento_cotacao(cotacao)
         sucesso, mensagem = enviar_cotacao_para_aprovacao(cotacao, self.admin)
 
@@ -1002,6 +1062,8 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
         self.assertIn("Observacoes: MANUTENCAO PREVENTIVA", mensagem_whatsapp)
         self.assertIn("Tipo de pagamento: Faturado", mensagem_whatsapp)
         self.assertIn("Forma de pagamento: Boleto", mensagem_whatsapp)
+        self.assertIn("Modalidade de pagamento: À vista", mensagem_whatsapp)
+        self.assertIn("Valor a vista: R$ 31,00", mensagem_whatsapp)
         self.assertIn("FORNECEDOR TESTE LTDA", mensagem_whatsapp)
         self.assertTrue(sucesso_link)
         self.assertEqual("Link do WhatsApp gerado com sucesso.", mensagem_link)
@@ -1026,7 +1088,11 @@ class SuprimentosCotacoesTestCase(unittest.TestCase):
 
         resposta_pagamento = self.client.post(
             f"/suprimentos/cotacoes/{cotacao.id}/pagamento",
-            data={"tipo_pagamento_financeiro": "Faturado", "forma_pagamento_financeiro": "Boleto"},
+            data={
+                "tipo_pagamento_financeiro": "Faturado",
+                "forma_pagamento_financeiro": "Boleto",
+                "modalidade_pagamento": "À vista",
+            },
         )
         self.assertEqual(302, resposta_pagamento.status_code)
 

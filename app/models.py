@@ -3024,6 +3024,8 @@ class SuprimentosCotacao(db.Model):
     observacoes = db.Column(db.Text, nullable=True)
     tipo_pagamento_financeiro = db.Column(db.String(30), nullable=True, index=True)
     forma_pagamento_financeiro = db.Column(db.String(30), nullable=True, index=True)
+    modalidade_pagamento = db.Column(db.String(20), nullable=True)
+    quantidade_parcelas = db.Column(db.Integer, nullable=True)
     cartao_credito_id = db.Column(
         db.Integer,
         db.ForeignKey("financeiro_cartoes_credito.id"),

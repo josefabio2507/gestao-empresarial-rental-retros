@@ -24,6 +24,7 @@ from app.services.suprimentos_service import (
     formatar_moeda_brl,
     formatar_decimal_brasil,
     FORMAS_PAGAMENTO_FINANCEIRO_OC,
+    MODALIDADES_PAGAMENTO_COTACAO,
     TIPOS_PAGAMENTO_FINANCEIRO_OC,
     fornecedor_disponivel_para_cotacao,
     fornecedores_disponiveis_para_cotacao,
@@ -40,6 +41,7 @@ from app.services.suprimentos_service import (
     resumo_fretes_por_fornecedor_cotacao,
     salvar_cotacao,
     salvar_pagamento_cotacao,
+    resumo_pagamento_cotacao,
     salvar_propostas_cotacao,
     selecionar_frete_fornecedor_cotacao,
     selecionar_proposta_vencedora,
@@ -368,6 +370,8 @@ def detalhes(cotacao_id):
         fornecedores_cotacao=fornecedores_disponiveis_para_cotacao(cotacao),
         formas_pagamento=FORMAS_PAGAMENTO_FINANCEIRO_OC,
         tipos_pagamento=TIPOS_PAGAMENTO_FINANCEIRO_OC,
+        modalidades_pagamento=MODALIDADES_PAGAMENTO_COTACAO,
+        resumo_pagamento=resumo_pagamento_cotacao(cotacao),
         cartoes_credito=(
             FinanceiroCartaoCredito.query
             .filter_by(ativo=True)

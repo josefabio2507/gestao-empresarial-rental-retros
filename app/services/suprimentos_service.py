@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
@@ -121,6 +121,7 @@ STATUS_OC_PERMITIDOS_GERAR_CONTAS_PAGAR = [
     STATUS_ORDEM_COMPRA_RECEBIDA,
 ]
 TIPOS_PAGAMENTO_FINANCEIRO_OC = ["Faturado", "Cartao de Credito"]
+MODALIDADES_PAGAMENTO_COTACAO = ["À vista", "Parcelado"]
 FORMAS_PAGAMENTO_FINANCEIRO_OC = [
     "Boleto",
     "Pix",
@@ -3105,10 +3106,13 @@ def salvar_pagamento_cotacao(cotacao, form_data):
 
     tipo_pagamento = texto(form_data.get("tipo_pagamento_financeiro"))
     forma_pagamento = texto(form_data.get("forma_pagamento_financeiro"))
+    modalidade_pagamento = texto(form_data.get("modalidade_pagamento"))
     if tipo_pagamento not in TIPOS_PAGAMENTO_FINANCEIRO_OC:
         return False, "Selecione o tipo de pagamento da cotacao."
     if forma_pagamento not in FORMAS_PAGAMENTO_FINANCEIRO_OC:
         return False, "Selecione a forma de pagamento da cotacao."
+    if modalidade_pagamento not in MODALIDADES_PAGAMENTO_COTACAO:
+        return False, "Selecione a modalidade de pagamento da cotacao."
     if (tipo_pagamento == "Cartao de Credito") != (forma_pagamento == "Cartao de Credito"):
         return False, "Tipo e forma de pagamento devem ser compativeis."
 
@@ -3120,11 +3124,66 @@ def salvar_pagamento_cotacao(cotacao, form_data):
     else:
         cartao_id = None
 
+    quantidade_parcelas = inteiro_ou_none(form_data.get("quantidade_parcelas"))
+    if modalidade_pagamento == "Parcelado":
+        if quantidade_parcelas is None or quantidade_parcelas < 2:
+            return False, "Informe pelo menos 2 parcelas para pagamento parcelado."
+    else:
+        quantidade_parcelas = None
+
     cotacao.tipo_pagamento_financeiro = tipo_pagamento
     cotacao.forma_pagamento_financeiro = forma_pagamento
     cotacao.cartao_credito_id = cartao_id
+    cotacao.modalidade_pagamento = modalidade_pagamento
+    cotacao.quantidade_parcelas = quantidade_parcelas
     db.session.commit()
     return True, "Dados de pagamento da cotacao salvos com sucesso."
+
+
+
+def resumo_pagamento_cotacao(cotacao):
+    total = Decimal(valor_total_propostas_selecionadas(cotacao) or 0)
+    total_centavos = int(
+        (total * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    )
+    resumo = {
+        "total_centavos": total_centavos,
+        "rotulo": "Valor calculado",
+        "valor_calculado": "",
+        "valor_parcela_centavos": None,
+        "valor_ultima_parcela_centavos": None,
+    }
+
+    if cotacao.modalidade_pagamento == "À vista":
+        resumo["rotulo"] = "Valor total da cotacao"
+        resumo["valor_calculado"] = formatar_moeda_brl(total)
+    elif cotacao.modalidade_pagamento == "Parcelado":
+        resumo["rotulo"] = "Valor das parcelas"
+        quantidade = inteiro_ou_none(cotacao.quantidade_parcelas)
+        if quantidade and quantidade >= 2:
+            valor_parcela_centavos = int(
+                (Decimal(total_centavos) / Decimal(quantidade)).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP
+                )
+            )
+            valor_ultima_parcela_centavos = (
+                total_centavos - valor_parcela_centavos * (quantidade - 1)
+            )
+            valor_parcela = Decimal(valor_parcela_centavos) / Decimal("100")
+            valor_ultima = Decimal(valor_ultima_parcela_centavos) / Decimal("100")
+            resumo["valor_parcela_centavos"] = valor_parcela_centavos
+            resumo["valor_ultima_parcela_centavos"] = valor_ultima_parcela_centavos
+            if valor_parcela_centavos == valor_ultima_parcela_centavos:
+                resumo["valor_calculado"] = (
+                    f"{quantidade}x de {formatar_moeda_brl(valor_parcela)}"
+                )
+            else:
+                resumo["valor_calculado"] = (
+                    f"{quantidade - 1}x de {formatar_moeda_brl(valor_parcela)}; "
+                    f"ultima parcela de {formatar_moeda_brl(valor_ultima)}"
+                )
+
+    return resumo
 
 
 def grupos_propostas_detalhes_cotacao(cotacao):
@@ -3333,6 +3392,17 @@ def linhas_pagamento_whatsapp_aprovacao_cotacao(cotacao):
         f"Tipo de pagamento: {tipo_pagamento}",
         f"Forma de pagamento: {forma_pagamento}",
     ]
+
+    modalidade_pagamento = getattr(cotacao, "modalidade_pagamento", None)
+    linhas.append(f"Modalidade de pagamento: {modalidade_pagamento or 'nao informada'}")
+    resumo = resumo_pagamento_cotacao(cotacao) if cotacao else None
+    if modalidade_pagamento == "À vista" and resumo:
+        linhas.append(f"Valor a vista: {resumo['valor_calculado']}")
+    elif modalidade_pagamento == "Parcelado" and resumo:
+        quantidade = inteiro_ou_none(getattr(cotacao, "quantidade_parcelas", None))
+        linhas.append(f"Quantidade de parcelas: {quantidade or 'nao informada'}")
+        if resumo["valor_calculado"]:
+            linhas.append(f"Valor das parcelas: {resumo['valor_calculado']}")
 
     if tipo_pagamento == "Cartao de Credito":
         cartao = getattr(cotacao, "cartao_credito", None) or (
@@ -3864,6 +3934,12 @@ def enviar_cotacao_para_aprovacao(cotacao, usuario):
         return False, "Informe o tipo de pagamento da cotacao antes de enviar para aprovacao."
     if cotacao.forma_pagamento_financeiro not in FORMAS_PAGAMENTO_FINANCEIRO_OC:
         return False, "Informe a forma de pagamento da cotacao antes de enviar para aprovacao."
+    if cotacao.modalidade_pagamento not in MODALIDADES_PAGAMENTO_COTACAO:
+        return False, "Informe a modalidade de pagamento da cotacao antes de enviar para aprovacao."
+    if cotacao.modalidade_pagamento == "Parcelado":
+        quantidade_parcelas = inteiro_ou_none(cotacao.quantidade_parcelas)
+        if quantidade_parcelas is None or quantidade_parcelas < 2:
+            return False, "Informe pelo menos 2 parcelas para pagamento parcelado."
     if (cotacao.tipo_pagamento_financeiro == "Cartao de Credito") != (
         cotacao.forma_pagamento_financeiro == "Cartao de Credito"
     ):
@@ -3993,8 +4069,13 @@ def gerar_ordens_compra_cotacao(cotacao, usuario, form_data=None):
     if (
         cotacao.tipo_pagamento_financeiro not in TIPOS_PAGAMENTO_FINANCEIRO_OC
         or cotacao.forma_pagamento_financeiro not in FORMAS_PAGAMENTO_FINANCEIRO_OC
+        or cotacao.modalidade_pagamento not in MODALIDADES_PAGAMENTO_COTACAO
     ):
-        return False, "A cotacao precisa ter tipo e forma de pagamento preenchidos.", []
+        return False, "A cotacao precisa ter os dados de pagamento preenchidos.", []
+    if cotacao.modalidade_pagamento == "Parcelado" and (
+        not cotacao.quantidade_parcelas or cotacao.quantidade_parcelas < 2
+    ):
+        return False, "A cotacao precisa ter a quantidade de parcelas informada.", []
 
     existentes = [
         ordem
