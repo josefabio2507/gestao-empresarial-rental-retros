@@ -21,7 +21,7 @@
         {% if requisicao.tipo_custo %}<p><strong>Tipo de Custo:</strong> {{ requisicao.tipo_custo }}</p>{% endif %}
         {% if requisicao.leitura_abastecimento is not none %}<p><strong>{{ 'Horímetro' if requisicao.tipo_leitura_abastecimento == 'horimetro' else 'Odômetro' }}:</strong> {{ requisicao.leitura_abastecimento }}</p>{% endif %}
         <p><strong>Justificativa:</strong> {{ requisicao.justificativa }}</p>
-        <p><strong>Observacoes:</strong> {{ requisicao.observacoes or "-" }}</p>
+        <p><strong>Observacoes:</strong><br><span class="texto-com-quebras">{{ requisicao.observacoes or "-" }}</span></p>
         {% if requisicao.enviada_em %}
             <p><strong>Enviada em:</strong> {{ requisicao.enviada_em.strftime("%d/%m/%Y %H:%M") }}</p>
         {% endif %}
