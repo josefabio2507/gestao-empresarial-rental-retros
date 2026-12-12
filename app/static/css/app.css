@@ -2175,3 +2175,8 @@ textarea:focus {
         grid-template-columns: 1fr;
     }
 }
+
+.texto-com-quebras {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
