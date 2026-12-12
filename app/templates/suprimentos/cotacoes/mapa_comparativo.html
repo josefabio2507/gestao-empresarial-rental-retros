@@ -204,16 +204,7 @@
         </div>
     {% endfor %}
 
-    {% if cotacao.pode_editar %}
-        <div class="alert-warning-box">
-            Selecione uma proposta vencedora para cada item antes de enviar via WhatsApp para aprovacao. Escolhas acima do menor preco exigem justificativa.
-        </div>
-        <div class="page-actions">
-            <form class="inline-form" method="POST" action="{{ url_for('suprimentos_cotacoes.enviar_whatsapp_aprovacao', cotacao_id=cotacao.id) }}" target="_blank">
-                <button class="btn btn-whatsapp" type="submit">Enviar via WhatsApp para aprovacao</button>
-            </form>
-        </div>
-    {% elif cotacao.status == "Em Aprovacao" %}
+    {% if cotacao.status == "Em Aprovacao" %}
         <div class="details-card">
             <h2>Aprovacao por alcada</h2>
             <p>
