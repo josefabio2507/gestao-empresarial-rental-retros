@@ -82,7 +82,7 @@
                         <td>{{ item.item_descricao_snapshot }}</td>
                         <td>{{ item.unidade_medida_snapshot }}</td>
                         <td>{{ item.quantidade }}</td>
-                        <td>{{ item.observacoes or "-" }}</td>
+                        <td><span class="texto-com-quebras">{{ item.observacoes or "-" }}</span></td>
                         {% if pode_editar_requisicao %}
                             <td class="col-acoes">
                                 <a class="btn btn-primary" href="{{ url_for('suprimentos_requisicoes.detalhes', requisicao_id=requisicao.id, editar_item_id=item.id) }}">Editar</a>
