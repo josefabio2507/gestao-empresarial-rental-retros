@@ -18,7 +18,7 @@
         <p><strong>Requisicao:</strong> {{ cotacao.requisicao.numero }}</p>
         <p><strong>Justificativa:</strong> {{ cotacao.requisicao.justificativa }}</p>
         <p><strong>Criada por:</strong> {{ cotacao.criado_por.nome }}</p>
-        <p><strong>Observacoes:</strong> {{ cotacao.observacoes or "-" }}</p>
+        <p><strong>Observacoes:</strong><br><span class="texto-com-quebras">{{ cotacao.observacoes or "-" }}</span></p>
     </div>
 
     <form class="form-card" id="pagamento_cotacao_form" data-total-centavos="{{ resumo_pagamento.total_centavos }}" method="POST" action="{{ url_for('suprimentos_cotacoes.salvar_pagamento', cotacao_id=cotacao.id) }}">
@@ -200,6 +200,7 @@
                     <th>Total da proposta</th>
                     <th>Prazo</th>
                     <th>Condicao</th>
+                    <th>Observacoes da proposta</th>
                     {% if cotacao.pode_editar %}<th>Acoes</th>{% endif %}
                 </tr>
             </thead>
@@ -219,6 +220,7 @@
                             {% endif %}
                             <td>{{ linha.prazo if linha.prazo is not none else "-" }}</td>
                             <td>{{ linha.condicao or "-" }}</td>
+                            <td><span class="texto-com-quebras">{{ linha.proposta.observacoes if linha.proposta and linha.proposta.observacoes else "-" }}</span></td>
                             {% if cotacao.pode_editar %}
                                 <td class="col-acoes">
                                     {% if linha.proposta_id %}
@@ -233,7 +235,7 @@
                         </tr>
                     {% endfor %}
                 {% else %}
-                    <tr><td class="empty-state" colspan="{{ 9 if cotacao.pode_editar else 8 }}">Nenhuma proposta registrada.</td></tr>
+                    <tr><td class="empty-state" colspan="{{ 10 if cotacao.pode_editar else 9 }}">Nenhuma proposta registrada.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

@@ -27,10 +27,10 @@
             <p><strong>Solicitante:</strong> {{ cotacao.requisicao.solicitante.nome if cotacao.requisicao and cotacao.requisicao.solicitante else "-" }}</p>
             <p><strong>Aprovador:</strong> {{ cotacao.aprovador.nome if cotacao.aprovador else "-" }}</p>
             {% if cotacao.observacoes %}
-                <p><strong>Observacoes:</strong> {{ cotacao.observacoes }}</p>
+                <p><strong>Observacoes:</strong><br><span class="texto-com-quebras">{{ cotacao.observacoes }}</span></p>
             {% endif %}
             {% if cotacao.observacoes_aprovacao %}
-                <p><strong>Observacoes da decisao:</strong> {{ cotacao.observacoes_aprovacao }}</p>
+                <p><strong>Observacoes da decisao:</strong><br><span class="texto-com-quebras">{{ cotacao.observacoes_aprovacao }}</span></p>
             {% endif %}
         </div>
 
@@ -78,6 +78,7 @@
                                 <th>Subtotal do item</th>
                                 <th>Prazo</th>
                                 <th>Condicao</th>
+                                <th>Observacoes da proposta</th>
                                 <th>Selecao</th>
                             </tr>
                         </thead>
@@ -91,6 +92,7 @@
                                         <td>{{ formatar_moeda_brl(linha.valor_subtotal) }}</td>
                                         <td>{{ proposta.prazo_entrega_dias if proposta.prazo_entrega_dias is not none else "-" }}</td>
                                         <td>{{ proposta.condicao_pagamento or "-" }}</td>
+                                        <td><span class="texto-com-quebras">{{ proposta.observacoes or "-" }}</span></td>
                                         <td><span class="badge badge-success">Selecionada</span></td>
                                     </tr>
                                 {% endif %}
