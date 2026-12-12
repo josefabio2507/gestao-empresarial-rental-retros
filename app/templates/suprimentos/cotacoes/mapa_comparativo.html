@@ -37,9 +37,9 @@
             <p><strong>Aprovador da alcada:</strong> {{ cotacao.aprovador.nome }}</p>
         {% endif %}
         <p><strong>Justificativa:</strong> {{ cotacao.requisicao.justificativa }}</p>
-        <p><strong>Observacoes:</strong> {{ cotacao.observacoes or "-" }}</p>
+        <p><strong>Observacoes:</strong><br><span class="texto-com-quebras">{{ cotacao.observacoes or "-" }}</span></p>
         {% if cotacao.observacoes_aprovacao %}
-            <p><strong>Observacoes da aprovacao:</strong> {{ cotacao.observacoes_aprovacao }}</p>
+            <p><strong>Observacoes da aprovacao:</strong><br><span class="texto-com-quebras">{{ cotacao.observacoes_aprovacao }}</span></p>
         {% endif %}
     </div>
 
@@ -139,6 +139,8 @@
                         <th>Subtotal do item</th>
                         <th>Prazo</th>
                         <th>Condicao</th>
+                        <th>Observacoes da proposta</th>
+                        <th>Observacoes da proposta</th>
                         <th>Destaques</th>
                         <th>Selecao</th>
                     </tr>
@@ -158,6 +160,7 @@
                                 {{ proposta.prazo_entrega_dias if proposta.prazo_entrega_dias is not none else "-" }}
                             </td>
                             <td>{{ proposta.condicao_pagamento or "-" }}</td>
+                            <td><span class="texto-com-quebras">{{ proposta.observacoes or "-" }}</span></td>
                             <td>
                                 <div class="comparison-tags">
                                     {% if proposta.selecionada %}<span class="badge badge-success">Selecionada</span>{% endif %}
