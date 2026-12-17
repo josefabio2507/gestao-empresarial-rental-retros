@@ -8,6 +8,8 @@ from app.departamento_pessoal.vale_transporte.services import (
     STATUS_PEDIDO_CANCELADO,
     cancelar_pedido_vale_transporte,
     criar_pedido_vale_transporte,
+    atualizar_rascunho_pedido_vale_transporte,
+    gerar_pedido_vale_transporte,
     montar_previa_pedido_vale_transporte,
     salvar_vinculo_colaborador_linha,
 )
@@ -120,6 +122,61 @@ class ValeTransportePedidosTestCase(unittest.TestCase):
         db.session.remove()
         db.drop_all()
         self.contexto.pop()
+
+    def test_edita_rascunho_adiciona_remove_e_ajusta_vinculo(self):
+        primeiro = self.colaborador.linhas_vale_transporte[0]
+        segundo = self.colaborador_fora_filtro.linhas_vale_transporte[0]
+        segundo.periodicidade_pagamento = "mensal"
+        db.session.commit()
+        ok, mensagem, pedido = criar_pedido_vale_transporte(
+            competencia="05.2026", data_inicial="2026-05-01",
+            data_final="2026-05-31", quantidade_dias="22",
+            colaboradores_manuais_ids=[str(self.colaborador.id)],
+            prazo_pagamento="mensal", salvar_rascunho=True,
+        )
+        self.assertTrue(ok, mensagem)
+        cabecalho = dict(competencia="05.2026", data_inicial="2026-05-01",
+                         data_final="2026-05-31", quantidade_dias="22",
+                         prazo_pagamento="mensal")
+        ok, mensagem = atualizar_rascunho_pedido_vale_transporte(
+            pedido, **cabecalho, vinculos_ids=[str(primeiro.id), str(segundo.id)],
+            pagamentos={str(segundo.id): "dinheiro"},
+            ajustes_itens={f"vinculo-{segundo.id}": {
+                "quantidade_dias": "20", "valor_acrescimo": "5,00",
+                "valor_desconto": "2,00", "observacao": "Ajuste",
+            }},
+        )
+        self.assertTrue(ok, mensagem)
+        self.assertEqual(2, len(pedido.itens))
+        item = next(i for i in pedido.itens if i.colaborador_id == self.colaborador_fora_filtro.id)
+        self.assertEqual("dinheiro", item.forma_pagamento)
+        self.assertEqual(Decimal("173.00"), item.valor_total)
+        ok, mensagem = atualizar_rascunho_pedido_vale_transporte(
+            pedido, **cabecalho, vinculos_ids=[str(segundo.id)],
+            pagamentos={str(segundo.id): "dinheiro"},
+        )
+        self.assertTrue(ok, mensagem)
+        self.assertEqual([self.colaborador_fora_filtro.id], [i.colaborador_id for i in pedido.itens])
+        ok, mensagem = gerar_pedido_vale_transporte(pedido)
+        self.assertTrue(ok, mensagem)
+        ok, _ = atualizar_rascunho_pedido_vale_transporte(pedido, **cabecalho, vinculos_ids=[])
+        self.assertFalse(ok)
+
+    def test_rascunho_rejeita_vinculo_invalido_sem_perder_itens(self):
+        ok, mensagem, pedido = criar_pedido_vale_transporte(
+            competencia="05.2026", data_inicial="2026-05-01",
+            data_final="2026-05-31", quantidade_dias="22",
+            colaboradores_manuais_ids=[str(self.colaborador.id)],
+            prazo_pagamento="mensal", salvar_rascunho=True,
+        )
+        self.assertTrue(ok, mensagem)
+        ok, _ = atualizar_rascunho_pedido_vale_transporte(
+            pedido, competencia="05.2026", data_inicial="2026-05-01",
+            data_final="2026-05-31", quantidade_dias="22",
+            prazo_pagamento="mensal", vinculos_ids=["999999"],
+        )
+        self.assertFalse(ok)
+        self.assertEqual(1, len(pedido.itens))
 
     def test_monta_previa_filtrando_por_equipe_forma_empresa_e_prazo(self):
         previa = montar_previa_pedido_vale_transporte(

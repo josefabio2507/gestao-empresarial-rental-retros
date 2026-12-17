@@ -9,6 +9,9 @@
             <p>Consulta do pedido de Vale Transporte gerado.</p>
         </div>
 
+        {% if pedido.status == "Rascunho" and pode_editar %}
+        <a class="btn btn-primary" href="{{ url_for('vale_transporte.editar_rascunho_pedido_vale_transporte', pedido_id=pedido.id) }}">Editar rascunho</a>
+        {% endif %}
         <a class="btn btn-secondary" href="{{ url_for('vale_transporte.listar_pedidos_vale_transporte') }}">
             Voltar
         </a>

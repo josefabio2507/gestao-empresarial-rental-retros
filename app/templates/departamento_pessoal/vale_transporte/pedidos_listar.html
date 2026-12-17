@@ -82,9 +82,11 @@
                         </td>
                         <td class="col-acoes">
                             <div class="acoes-botoes">
-                                <a class="btn btn-secondary" href="{{ url_for('vale_transporte.detalhes_pedido_vale_transporte', pedido_id=pedido.id) }}">
-                                    {% if pedido.status == "Rascunho" %}Editar{% else %}Ver{% endif %}
-                                </a>
+                                {% if pedido.status == "Rascunho" and pode_editar %}
+                                    <a class="btn btn-secondary" href="{{ url_for('vale_transporte.editar_rascunho_pedido_vale_transporte', pedido_id=pedido.id) }}">Editar</a>
+                                {% else %}
+                                    <a class="btn btn-secondary" href="{{ url_for('vale_transporte.detalhes_pedido_vale_transporte', pedido_id=pedido.id) }}">Ver</a>
+                                {% endif %}
                                 {% if pode_excluir and pedido_pode_cancelar(pedido) %}
                                     <form class="inline-form" method="post" action="{{ url_for('vale_transporte.cancelar_pedido_vale_transporte_rota', pedido_id=pedido.id) }}">
                                         <button
