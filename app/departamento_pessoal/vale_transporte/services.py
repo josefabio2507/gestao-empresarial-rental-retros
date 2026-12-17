@@ -1107,7 +1107,7 @@ def pedido_vale_transporte_pode_ser_editado(pedido):
 def atualizar_rascunho_pedido_vale_transporte(
     pedido, competencia, data_inicial, data_final, quantidade_dias,
     empresa_transporte=None, prazo_pagamento=None, ajustes_itens=None,
-    colaboradores_ids=None,
+    colaboradores_ids=None, vinculos_ids=None, pagamentos=None,
 ):
     if not pedido_vale_transporte_pode_ser_editado(pedido):
         return False, "Somente pedidos em rascunho podem ser editados."
@@ -1115,14 +1115,31 @@ def atualizar_rascunho_pedido_vale_transporte(
         competencia, data_inicio, data_fim, quantidade, prazo = validar_cabecalho_pedido(
             competencia, data_inicial, data_final, quantidade_dias, prazo_pagamento
         )
-        vinculos, _, _ = montar_vinculos_pedido_vale_transporte(
-            empresa_transporte=empresa_transporte, prazo_pagamento=prazo,
-            colaboradores_manuais_ids=colaboradores_ids or [],
-        )
         empresa_filtro = normalizar_filtro_opcional(empresa_transporte)
-        if empresa_filtro:
-            vinculos = [v for v in vinculos if v.linha_onibus.empresa_transporte == empresa_filtro]
-        if not vinculos:
+        if vinculos_ids is not None:
+            ids = [normalizar_id_opcional(v, "Vínculo") for v in vinculos_ids]
+            if any(not v for v in ids) or len(ids) != len(set(ids)):
+                raise ValueError("Selecione vínculos de transporte válidos e sem duplicidade.")
+            disponiveis = {
+                v.id: v for v in buscar_vinculos_para_pedido(
+                    empresa_transporte=empresa_filtro, prazo_pagamento=prazo
+                )
+            }
+            if any(v not in disponiveis for v in ids):
+                raise ValueError("Um vínculo não está ativo ou não corresponde à empresa e ao prazo selecionados.")
+            vinculos = [disponiveis[v] for v in ids]
+            for vinculo in vinculos:
+                forma = (pagamentos or {}).get(str(vinculo.id), vinculo.tipo_pagamento)
+                if forma not in TIPOS_PAGAMENTO:
+                    raise ValueError("Forma de pagamento inválida.")
+        else:
+            vinculos, _, _ = montar_vinculos_pedido_vale_transporte(
+                empresa_transporte=empresa_transporte, prazo_pagamento=prazo,
+                colaboradores_manuais_ids=colaboradores_ids or [],
+            )
+            if empresa_filtro:
+                vinculos = [v for v in vinculos if v.linha_onibus.empresa_transporte == empresa_filtro]
+        if not vinculos and vinculos_ids is None:
             raise ValueError("Inclua ao menos um colaborador no rascunho.")
         ajustes_itens = ajustes_itens or {}
         anteriores = {(item.colaborador_id, item.linha_onibus_id): item for item in pedido.itens}
@@ -1145,7 +1162,10 @@ def atualizar_rascunho_pedido_vale_transporte(
         for vinculo in vinculos:
             chave = (vinculo.colaborador_id, vinculo.linha_onibus_id)
             antigo = anteriores.get(chave)
-            ajuste = dict(ajustes_itens.get(str(antigo.id), {}) if antigo else {})
+            if vinculos_ids is not None:
+                ajuste = dict(ajustes_itens.get(f"vinculo-{vinculo.id}", {}))
+            else:
+                ajuste = dict(ajustes_itens.get(str(antigo.id), {}) if antigo else {})
             if antigo:
                 ajuste.setdefault("quantidade_dias", antigo.quantidade_dias)
                 ajuste.setdefault("valor_acrescimo", str(antigo.valor_acrescimo))
@@ -1155,6 +1175,8 @@ def atualizar_rascunho_pedido_vale_transporte(
             acrescimo = parse_decimal_brasileiro_nao_negativo(ajuste.get("valor_acrescimo"), "Valor a Acrescentar")
             desconto = parse_decimal_brasileiro_nao_negativo(ajuste.get("valor_desconto"), "Valor a Descontar")
             novo = montar_item_pedido(vinculo, qtd, acrescimo, desconto, ajuste.get("observacao", ""))
+            if vinculos_ids is not None:
+                novo.forma_pagamento = (pagamentos or {}).get(str(vinculo.id), vinculo.tipo_pagamento)
             if antigo:
                 for campo in campos_item:
                     setattr(antigo, campo, getattr(novo, campo))

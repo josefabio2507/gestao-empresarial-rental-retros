@@ -40,6 +40,8 @@ from app.departamento_pessoal.vale_transporte.services import (
     buscar_pedido_vale_transporte_por_id,
     buscar_pedidos_vale_transporte,
     buscar_vinculo_por_id,
+    buscar_vinculos_para_pedido,
+    montar_linha_snapshot,
     buscar_vinculos_colaborador,
     cancelar_pedido_vale_transporte,
     criar_pedido_vale_transporte,
@@ -298,7 +300,7 @@ def pedidos():
 
 
 @vale_transporte_bp.route("/pedidos/<int:pedido_id>/rascunho", methods=["GET", "POST"])
-@module_permission_required("departamento_pessoal", "vale_transporte", "criar")
+@module_permission_required("departamento_pessoal", "vale_transporte", "editar")
 def editar_rascunho_pedido_vale_transporte(pedido_id):
     pedido = buscar_pedido_vale_transporte_por_id(pedido_id)
     if not pedido or pedido.status != "Rascunho":
@@ -317,9 +319,12 @@ def editar_rascunho_pedido_vale_transporte(pedido_id):
                 empresa_transporte=request.form.get("empresa_transporte"),
                 prazo_pagamento=request.form.get("prazo_pagamento"),
                 ajustes_itens=_ajustes_itens_form(),
-                colaboradores_ids=request.form.getlist("colaboradores_ids"),
+                vinculos_ids=request.form.getlist("vinculos_ids"),
+                pagamentos={k.removeprefix("pagamento_"): v for k, v in request.form.items() if k.startswith("pagamento_")},
             )
             flash(mensagem, "success" if sucesso else "danger")
+            if sucesso:
+                return redirect(url_for("vale_transporte.editar_rascunho_pedido_vale_transporte", pedido_id=pedido.id))
         elif acao_rascunho == "gerar":
             sucesso, mensagem = atualizar_rascunho_pedido_vale_transporte(
                 pedido,
@@ -330,7 +335,8 @@ def editar_rascunho_pedido_vale_transporte(pedido_id):
                 empresa_transporte=request.form.get("empresa_transporte"),
                 prazo_pagamento=request.form.get("prazo_pagamento"),
                 ajustes_itens=_ajustes_itens_form(),
-                colaboradores_ids=request.form.getlist("colaboradores_ids"),
+                vinculos_ids=request.form.getlist("vinculos_ids"),
+                pagamentos={k.removeprefix("pagamento_"): v for k, v in request.form.items() if k.startswith("pagamento_")},
             )
             if sucesso:
                 sucesso, mensagem = gerar_pedido_vale_transporte(pedido)
@@ -338,12 +344,58 @@ def editar_rascunho_pedido_vale_transporte(pedido_id):
             if sucesso:
                 return redirect(url_for("vale_transporte.detalhes_pedido_vale_transporte", pedido_id=pedido.id))
 
-    selecionados = {item.colaborador_id for item in pedido.itens if item.ativo}
+    vinculos = buscar_vinculos_para_pedido()
+    opcoes_vinculos = [{
+        "id": v.id, "colaborador_id": v.colaborador_id,
+        "linha_id": v.linha_onibus_id,
+        "descricao": f"{v.linha_onibus.empresa_transporte} · {montar_linha_snapshot(v.linha_onibus)}",
+        "pagamento": v.tipo_pagamento,
+        "prazo": v.periodicidade_pagamento,
+        "empresa": v.linha_onibus.empresa_transporte,
+        "tarifa": str(v.linha_onibus.valor_tarifa_dia),
+    } for v in vinculos]
+    por_chave = {(v["colaborador_id"], v["linha_id"]): v["id"] for v in opcoes_vinculos}
+    itens_editor = [{
+        "colaborador_id": item.colaborador_id,
+        "nome": item.nome_colaborador_snapshot,
+        "matricula": item.matricula_snapshot,
+        "vinculo_id": por_chave.get((item.colaborador_id, item.linha_onibus_id)),
+        "linha_anterior": item.linha_transporte_snapshot,
+        "pagamento": item.forma_pagamento,
+        "dias": item.quantidade_dias,
+        "acrescimo": str(item.valor_acrescimo),
+        "desconto": str(item.valor_desconto),
+        "observacao": item.observacao or "",
+    } for item in pedido.itens if item.ativo]
+    if request.method == "POST":
+        por_id = {v["id"]: v for v in opcoes_vinculos}
+        pessoas = {c.id: c for c in listar_colaboradores_para_filtro_pedido()}
+        itens_editor = []
+        for valor in request.form.getlist("vinculos_ids"):
+            try:
+                v = por_id.get(int(valor))
+            except ValueError:
+                v = None
+            if not v or v["colaborador_id"] not in pessoas:
+                continue
+            pessoa = pessoas[v["colaborador_id"]]
+            chave = f"vinculo-{v['id']}"
+            itens_editor.append({
+                "colaborador_id": pessoa.id, "nome": pessoa.nome,
+                "matricula": pessoa.matricula, "vinculo_id": v["id"],
+                "pagamento": request.form.get(f"pagamento_{v['id']}", v["pagamento"]),
+                "dias": request.form.get(f"quantidade_dias_{chave}", ""),
+                "acrescimo": request.form.get(f"valor_acrescimo_{chave}", ""),
+                "desconto": request.form.get(f"valor_desconto_{chave}", ""),
+                "observacao": request.form.get(f"observacao_{chave}", ""),
+            })
     return render_template(
         "departamento_pessoal/vale_transporte/rascunho_form.html",
         pedido=pedido,
         colaboradores=listar_colaboradores_para_filtro_pedido(),
-        colaboradores_selecionados=selecionados,
+        opcoes_vinculos=opcoes_vinculos,
+        itens_editor=itens_editor,
+        tipos_pagamento=TIPOS_PAGAMENTO,
         empresas_transporte=listar_empresas_transporte_ativas(),
         periodicidades_pagamento=PERIODICIDADES_PAGAMENTO,
         formatar_moeda_brl=formatar_moeda_brl,

@@ -7,45 +7,149 @@
   </div>
   <form method="post" action="{{ url_for('vale_transporte.editar_rascunho_pedido_vale_transporte', pedido_id=pedido.id) }}">
     <div class="filter-card"><div class="filter-form">
-      <div class="form-group"><label>Competência</label><input name="competencia" value="{{ pedido.competencia }}" required></div>
-      <div class="form-group"><label>Data inicial</label><input type="date" name="data_inicial" value="{{ pedido.data_inicial.isoformat() }}" required></div>
-      <div class="form-group"><label>Data final</label><input type="date" name="data_final" value="{{ pedido.data_final.isoformat() }}" required></div>
-      <div class="form-group"><label>Dias pagos</label><input type="number" name="quantidade_dias" value="{{ pedido.quantidade_dias_padrao }}" min="1" required></div>
-      <div class="form-group"><label>Empresa de transporte</label><select name="empresa_transporte"><option value="todos">Todas</option>{% for empresa in empresas_transporte %}<option value="{{ empresa }}" {% if pedido.empresa_transporte_filtro == empresa %}selected{% endif %}>{{ empresa }}</option>{% endfor %}</select></div>
-      <div class="form-group"><label>Prazo de pagamento</label><select name="prazo_pagamento" required>{% for valor, rotulo in periodicidades_pagamento.items() %}<option value="{{ valor }}" {% if pedido.prazo_pagamento == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
+      <div class="form-group"><label>Competência</label><input name="competencia" value="{{ request.form.get("competencia", pedido.competencia) }}" required></div>
+      <div class="form-group"><label>Data inicial</label><input type="date" name="data_inicial" value="{{ request.form.get("data_inicial", pedido.data_inicial.isoformat()) }}" required></div>
+      <div class="form-group"><label>Data final</label><input type="date" name="data_final" value="{{ request.form.get("data_final", pedido.data_final.isoformat()) }}" required></div>
+      <div class="form-group"><label>Dias pagos</label><input type="number" name="quantidade_dias" value="{{ request.form.get("quantidade_dias", pedido.quantidade_dias_padrao) }}" min="1" required></div>
+      <div class="form-group"><label>Empresa de transporte</label><select name="empresa_transporte"><option value="todos" {% if not request.form.get("empresa_transporte", pedido.empresa_transporte_filtro) or request.form.get("empresa_transporte", pedido.empresa_transporte_filtro) == "todos" %}selected{% endif %}>Todas</option>{% for empresa in empresas_transporte %}<option value="{{ empresa }}" {% if request.form.get("empresa_transporte", pedido.empresa_transporte_filtro) == empresa %}selected{% endif %}>{{ empresa }}</option>{% endfor %}</select></div>
+      <div class="form-group"><label>Prazo de pagamento</label><select name="prazo_pagamento" required>{% for valor, rotulo in periodicidades_pagamento.items() %}<option value="{{ valor }}" {% if request.form.get("prazo_pagamento", pedido.prazo_pagamento) == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
     </div></div>
-    <div id="colaboradores-selecionados">
-      {% for id in colaboradores_selecionados %}<input type="hidden" name="colaboradores_ids" value="{{ id }}">{% endfor %}
-    </div>
     <div class="table-card table-responsive" style="margin-top:1rem">
-      <div class="table-section-heading"><h2>Colaboradores do pedido</h2></div>
-      <div class="form-group"><label for="novo-colaborador">Adicionar colaborador</label><select id="novo-colaborador"><option value="">Selecione...</option>{% for colaborador in colaboradores %}<option value="{{ colaborador.id }}">{{ colaborador.matricula }} - {{ colaborador.nome }}</option>{% endfor %}</select><button class="btn btn-secondary" type="button" id="adicionar-colaborador">Adicionar</button></div>
-      <table class="table"><thead><tr><th>Matrícula</th><th>Colaborador</th><th>Empresa</th><th>Linha</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Observação</th><th>Ação</th></tr></thead><tbody id="itens-pedido">
-      {% for item in pedido.itens if item.ativo %}<tr data-colaborador="{{ item.colaborador_id }}">
-        <td>{{ item.matricula_snapshot }}</td><td>{{ item.nome_colaborador_snapshot }}</td><td>{{ item.empresa_transporte_snapshot }}</td><td>{{ item.linha_transporte_snapshot }}</td>
-        <td><input type="number" name="quantidade_dias_{{ item.vinculo_id or item.id }}" value="{{ item.quantidade_dias }}" min="1" required></td>
-        <td><input name="valor_acrescimo_{{ item.vinculo_id or item.id }}" value="{{ item.valor_acrescimo }}"></td><td><input name="valor_desconto_{{ item.vinculo_id or item.id }}" value="{{ item.valor_desconto }}"></td><td><input name="observacao_{{ item.vinculo_id or item.id }}" value="{{ item.observacao or '' }}"></td>
-        <td><button class="btn btn-secondary remover-colaborador" type="button">Remover</button></td>
-      </tr>{% else %}<tr class="vazio"><td class="empty-state" colspan="9">Nenhum colaborador no rascunho.</td></tr>{% endfor %}
-      </tbody></table>
+      <div class="table-section-heading"><h2>Colaboradores e vale-transporte</h2></div>
+      <div class="form-group">
+        <label for="novo-colaborador">Adicionar colaborador</label>
+        <select id="novo-colaborador">
+          <option value="">Selecione...</option>
+          {% for colaborador in colaboradores %}
+            <option value="{{ colaborador.id }}">{{ colaborador.matricula }} - {{ colaborador.nome }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-secondary" type="button" id="adicionar-colaborador">Adicionar</button>
+      </div>
+      <p id="aviso-editor" role="status"></p>
+      <table class="table">
+        <thead><tr><th>Matrícula</th><th>Colaborador</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Observação</th><th>Ação</th></tr></thead>
+        <tbody id="itens-pedido"></tbody>
+      </table>
     </div>
-    <div class="page-actions"><button class="btn btn-primary" name="acao" value="salvar_rascunho">Salvar alterações</button><button class="btn btn-success" name="acao" value="gerar" onclick="return confirm('Gerar este pedido? Ele não poderá mais ser editado.');">Gerar Pedido</button></div>
+    <div class="page-actions">
+      <button class="btn btn-primary" name="acao" value="salvar_rascunho">Salvar alterações</button>
+      <button class="btn btn-success" name="acao" value="gerar" onclick="return confirm('Gerar este pedido? Ele não poderá mais ser editado.');">Gerar Pedido</button>
+    </div>
   </form>
 </section>
 <script>
-const caixaIds=document.getElementById("colaboradores-selecionados");
-const tabela=document.getElementById("itens-pedido");
-const selectColab=document.getElementById("novo-colaborador");
-document.getElementById("adicionar-colaborador")?.addEventListener("click",()=>{
- const id=selectColab.value, nome=selectColab.selectedOptions[0]?.textContent||"";
- if(!id)return;
- if(caixaIds.querySelector('input[value="'+CSS.escape(id)+'"]')){alert("Este colaborador já está no pedido.");return;}
- tabela.querySelector(".vazio")?.remove();
- const hidden=document.createElement("input");hidden.type="hidden";hidden.name="colaboradores_ids";hidden.value=id;caixaIds.appendChild(hidden);
- const row=tabela.insertRow();row.dataset.colaborador=id;
- row.innerHTML='<td></td><td></td><td colspan="6">O vínculo, empresa e linha serão carregados ao salvar.</td><td><button class="btn btn-secondary remover-colaborador" type="button">Remover</button></td>';
- row.cells[0].textContent=nome.split(" - ",1)[0];row.cells[1].textContent=nome.split(" - ").slice(1).join(" - ");selectColab.value="";
-});
-tabela.addEventListener("click",e=>{const b=e.target.closest(".remover-colaborador");if(!b)return;const row=b.closest("tr");const id=row.dataset.colaborador;row.remove();caixaIds.querySelectorAll('input[name="colaboradores_ids"]').forEach(i=>{if(i.value===id)i.remove()});if(!tabela.querySelector("tr"))tabela.innerHTML='<tr class="vazio"><td class="empty-state" colspan="9">Nenhum colaborador no rascunho.</td></tr>'});
+(() => {
+  const opcoes = {{ opcoes_vinculos|tojson }};
+  const itens = {{ itens_editor|tojson }};
+  const formas = {{ tipos_pagamento|tojson }};
+  const tabela = document.getElementById("itens-pedido");
+  const selectColab = document.getElementById("novo-colaborador");
+  const aviso = document.getElementById("aviso-editor");
+  const form = tabela.closest("form");
+  const empresa = form.elements.empresa_transporte;
+  const prazo = form.elements.prazo_pagamento;
+  const elegivel = v => v.prazo === prazo.value && (empresa.value === "todos" || !empresa.value || v.empresa === empresa.value);
+  function atualizarVazio() {
+    const vazio = tabela.querySelector(".vazio");
+    if (vazio) vazio.remove();
+    if (!tabela.rows.length) {
+      const linha = tabela.insertRow();
+      linha.className = "vazio";
+      const celula = linha.insertCell();
+      celula.colSpan = 9;
+      celula.textContent = "Nenhum colaborador no rascunho.";
+    }
+  }
+  function adicionar(item) {
+    tabela.querySelector(".vazio")?.remove();
+    const linha = tabela.insertRow();
+    linha.dataset.colaborador = item.colaborador_id;
+    linha.insertCell().textContent = item.matricula;
+    linha.insertCell().textContent = item.nome;
+    const escolha = document.createElement("select");
+    escolha.name = "vinculos_ids";
+    escolha.required = true;
+    escolha.setAttribute("aria-label", "Empresa e linha de transporte");
+    linha.insertCell().append(escolha);
+    const pagamento = document.createElement("select");
+    pagamento.setAttribute("aria-label", "Forma de pagamento");
+    for (const [valor, rotulo] of Object.entries(formas)) pagamento.add(new Option(rotulo, valor));
+    linha.insertCell().append(pagamento);
+    const campos = {};
+    for (const [campo, valor, tipo] of [
+      ["quantidade_dias", item.dias, "number"],
+      ["valor_acrescimo", item.acrescimo, "text"],
+      ["valor_desconto", item.desconto, "text"],
+      ["observacao", item.observacao, "text"]
+    ]) {
+      const entrada = document.createElement("input");
+      entrada.type = tipo;
+      entrada.value = valor ?? "";
+      entrada.setAttribute("aria-label", campo.replaceAll("_", " "));
+      if (tipo === "number") { entrada.min = "1"; entrada.required = true; }
+      linha.insertCell().append(entrada);
+      campos[campo] = entrada;
+    }
+    function nomear() {
+      const id = escolha.value;
+      pagamento.name = "pagamento_" + id;
+      for (const [campo, entrada] of Object.entries(campos)) entrada.name = campo + "_vinculo-" + id;
+    }
+    function preencher(selecionado) {
+      escolha.replaceChildren(new Option("Selecione a linha...", ""));
+      for (const v of opcoes.filter(v => v.colaborador_id === item.colaborador_id && elegivel(v))) {
+        escolha.add(new Option(v.descricao + " (R$ " + v.tarifa.replace(".", ",") + "/dia)", String(v.id)));
+      }
+      escolha.value = selecionado ? String(selecionado) : "";
+      nomear();
+    }
+    preencher(item.vinculo_id);
+    if (!escolha.value && item.linha_anterior) {
+      aviso.textContent = "Uma linha anterior está indisponível para os filtros atuais. Selecione uma linha válida ou remova o item.";
+    }
+    if (item.pagamento) pagamento.value = item.pagamento;
+    escolha.addEventListener("change", () => {
+      const v = opcoes.find(v => String(v.id) === escolha.value);
+      if (v) pagamento.value = v.pagamento;
+      nomear();
+    });
+    linha.atualizarOpcoes = () => preencher(escolha.value);
+    const remover = document.createElement("button");
+    remover.type = "button";
+    remover.className = "btn btn-secondary";
+    remover.textContent = "Remover";
+    remover.addEventListener("click", () => { linha.remove(); atualizarVazio(); });
+    linha.insertCell().append(remover);
+  }
+  for (const item of itens) adicionar(item);
+  atualizarVazio();
+  for (const filtro of [empresa, prazo]) filtro.addEventListener("change", () => {
+    for (const linha of tabela.rows) linha.atualizarOpcoes?.();
+    aviso.textContent = "Confira as linhas após alterar a empresa ou o prazo.";
+  });
+  document.getElementById("adicionar-colaborador").addEventListener("click", () => {
+    const id = Number(selectColab.value);
+    if (!id) return;
+    if ([...tabela.rows].some(linha => Number(linha.dataset.colaborador) === id)) {
+      aviso.textContent = "Este colaborador já está no pedido.";
+      return;
+    }
+    const vinculos = opcoes.filter(v => v.colaborador_id === id && elegivel(v));
+    if (!vinculos.length) {
+      aviso.textContent = "O colaborador não possui vínculo ativo para a empresa e o prazo selecionados.";
+      return;
+    }
+    const partes = selectColab.selectedOptions[0].textContent.split(" - ");
+    const matricula = partes.shift(), nome = partes.join(" - ");
+    for (const v of vinculos) adicionar({
+      colaborador_id: id, matricula, nome,
+      vinculo_id: v.id, pagamento: v.pagamento, dias: form.elements.quantidade_dias.value,
+      acrescimo: "0.00", desconto: "0.00", observacao: ""
+    });
+    aviso.textContent = "";
+    selectColab.value = "";
+  });
+})();
 </script>
 {% endblock %}
