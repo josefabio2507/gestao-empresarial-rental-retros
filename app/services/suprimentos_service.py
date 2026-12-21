@@ -3465,6 +3465,10 @@ def gerar_mensagem_whatsapp_aprovacao_cotacao(cotacao):
 
     linhas.extend(["", "*Itens selecionados:*"])
     if selecionadas:
+        observacoes_requisicao = {
+            item.id: item.observacoes
+            for item in getattr(cotacao.requisicao, "itens", [])
+        }
         for proposta in sorted(selecionadas, key=lambda item: item.item_descricao_snapshot):
             linhas.append(
                 f"- {proposta.item_descricao_snapshot} | Qtd: "
@@ -3472,6 +3476,9 @@ def gerar_mensagem_whatsapp_aprovacao_cotacao(cotacao):
                 f"{proposta.unidade_medida_snapshot} | Unit.: {formatar_moeda_brl(proposta.preco_unitario)} | "
                 f"Subtotal: {formatar_moeda_brl(proposta.valor_subtotal)}"
             )
+            observacao = observacoes_requisicao.get(getattr(proposta, "requisicao_item_id", None))
+            if observacao and observacao.strip():
+                linhas.append(f"  Observação do item: {observacao.strip()}")
     else:
         linhas.append("- Nenhum item selecionado")
 
