@@ -181,7 +181,9 @@ def salvar_multa_transito(dados, usuario, multa=None):
     if bool(data_segunda) != bool(valor_segunda is not None):
         return False, "Informe data e valor da segunda cobranca juntos.", None
 
-    motorista_vinculado = motorista_vinculado_na_data(veiculo.id, data_infracao, hora_infracao)
+    # A data de cadastro de um custo legado nao identifica o condutor da infracao.
+    legado = local == "Legado" and numero_auto.startswith("0000000000-0-")
+    motorista_vinculado = None if legado else motorista_vinculado_na_data(veiculo.id, data_infracao, hora_infracao)
     multa = multa or OperacaoMultaTransito(usuario_id=usuario.id)
     multa.veiculo_id = veiculo.id
     multa.motorista_vinculado_id = motorista_vinculado.id if motorista_vinculado else None
