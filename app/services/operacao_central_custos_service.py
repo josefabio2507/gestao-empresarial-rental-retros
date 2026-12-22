@@ -2,7 +2,7 @@ from datetime import datetime, time
 from decimal import Decimal
 import unicodedata
 
-from sqlalchemy import or_
+from sqlalchemy import and_, case, or_
 
 from app.models import (
     CentroCusto,
@@ -290,11 +290,23 @@ def _ordens_recebidas_veiculo(veiculo, tipos_custo, inicio=None, fim=None, exclu
     return linhas, total
 
 
+def _data_referencia_multa():
+    legado = and_(
+        OperacaoMultaTransito.local_infracao == "Legado",
+        OperacaoMultaTransito.numero_auto_infracao.startswith("0000000000-0-"),
+    )
+    return case(
+        (legado, OperacaoMultaTransito.data_vencimento),
+        else_=OperacaoMultaTransito.data_infracao,
+    )
+
+
 def _filtrar_data_multa(query, inicio, fim):
+    data = _data_referencia_multa()
     if inicio:
-        query = query.filter(OperacaoMultaTransito.data_infracao >= inicio)
+        query = query.filter(data >= inicio)
     if fim:
-        query = query.filter(OperacaoMultaTransito.data_infracao <= fim)
+        query = query.filter(data <= fim)
     return query
 
 
@@ -311,7 +323,8 @@ def linhas_multas(veiculo, inicio=None, fim=None):
         linhas.append(
             {
                 "id": registro.id,
-                "data": registro.data_infracao,
+                "data": (registro.data_vencimento if registro.local_infracao == "Legado"
+                         and registro.numero_auto_infracao.startswith("0000000000-") else registro.data_infracao),
                 "descricao": registro.descricao_infracao,
                 "documento": registro.numero_auto_infracao,
                 "valor": valor,
