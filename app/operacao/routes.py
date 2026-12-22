@@ -12,6 +12,7 @@ from app.services.operacao_central_custos_service import (
     relatorio_custos_ativos,
     relatorio_custos_veiculo,
 )
+from app.services.operacao_central_custos_excel_service import gerar_excel_custos_ativos, nome_excel_custos_ativos
 from app.services.operacao_central_custos_pdf_service import gerar_pdf_consolidado, gerar_pdf_descritivo, nome_pdf
 from app.services.operacao_abastecimento_service import (
     CATEGORIAS_CUSTO_EXTRA,
@@ -213,6 +214,21 @@ def relatorio_custos_geral_pdf():
     pdf = gerar_pdf_consolidado(relatorio_custos_ativos(data_inicio, data_fim), data_inicio, data_fim)
     registrar_log("operacao_central_custos_relatorio_geral", "Relatorio geral de custos exportado.")
     return send_file(pdf, mimetype="application/pdf", as_attachment=True, download_name=nome_pdf("custos_geral_ativos"))
+
+@operacao_bp.route("/central-custos/relatorio-geral.xlsx")
+@login_required
+@module_permission_required("operacao", MODULO_CENTRAL_CUSTOS, "visualizar")
+def relatorio_custos_geral_excel():
+    data_inicio, data_fim = periodo_filtros(request.args)
+    arquivo = gerar_excel_custos_ativos(relatorio_custos_ativos(data_inicio, data_fim), data_inicio, data_fim)
+    registrar_log("operacao_central_custos_relatorio_geral", "Relatorio geral de custos exportado em Excel.")
+    return send_file(
+        arquivo,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name=nome_excel_custos_ativos(),
+    )
+
 
 @operacao_bp.route("/abastecimentos")
 @login_required
