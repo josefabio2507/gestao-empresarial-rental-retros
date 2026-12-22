@@ -12,7 +12,7 @@ def test_excel_custos_ativos_preserva_valores_e_periodo():
         "veiculo": SimpleNamespace(identificacao="QXN5F52", descricao="=texto"),
         "indicadores": {
             "uso_periodo": Decimal("100"), "unidade_uso": "km",
-            "consumo_por_litro": None, "unidade_consumo": "km/l",
+            "consumo_por_litro": None, 
             "custo_por_unidade": Decimal("2.5"),
         },
         "abastecimento": Decimal("250"), "manutencao": Decimal("10"),
@@ -29,8 +29,10 @@ def test_excel_custos_ativos_preserva_valores_e_periodo():
     assert "01/09/2026 a 30/11/2026" in ws["A2"].value
     assert ws["A5"].value == "QXN5F52"
     assert ws["B5"].data_type == "s"
-    assert ws["J5"].value == ws["J6"].value == 419.08
-    assert ws["L6"].value == 679.08
+    assert ws["I5"].value == ws["I6"].value == 419.08
+    assert ws["K6"].value == 679.08
     assert ws["F5"].value is None
-    assert ws.auto_filter.ref == "A4:L5"
+    assert ws["G4"].value == "Custo por km/h"
+    assert ws.max_column == 11
+    assert ws.auto_filter.ref == "A4:K5"
     assert ws.freeze_panes == "C5"
