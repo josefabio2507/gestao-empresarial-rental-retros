@@ -12,18 +12,18 @@ def gerar_excel_custos_ativos(dados, inicio=None, fim=None):
     wb = Workbook()
     ws = wb.active
     ws.title = "Custos dos ativos"
-    ws.merge_cells("A1:L1")
+    ws.merge_cells("A1:K1")
     ws["A1"] = "Central de Custos | Veículos e equipamentos ativos"
     ws["A1"].font = Font(name="Calibri", size=16, bold=True, color="FFFFFF")
     ws["A1"].fill = PatternFill("solid", fgColor="082C52")
     ws.row_dimensions[1].height = 28
-    ws.merge_cells("A2:L2")
+    ws.merge_cells("A2:K2")
     periodo = f'{inicio.strftime("%d/%m/%Y") if inicio else "Início"} a {fim.strftime("%d/%m/%Y") if fim else "Atual"}'
     ws["A2"] = f"Período de referência: {periodo}"
     ws["A2"].font = Font(name="Calibri", italic=True, color="17324D")
     cabecalhos = (
         "Identificação", "Descrição", "Abastecimento", "Uso no período",
-        "Unidade de uso", "Consumo", "Unidade de consumo", "Custo por km/h",
+        "Unidade de uso", "Consumo", "Custo por km/h",
         "Manutenção", "Multas", "Impostos e taxas", "Total",
     )
     for coluna, titulo in enumerate(cabecalhos, 1):
@@ -34,14 +34,14 @@ def gerar_excel_custos_ativos(dados, inicio=None, fim=None):
     ws.row_dimensions[4].height = 30
 
     moeda = '"R$" #,##0.00'
-    formatos_moeda = (3, 8, 9, 10, 11, 12)
+    formatos_moeda = (3, 7, 8, 9, 10, 11)
     for linha_num, linha in enumerate(dados["linhas"], 5):
         veiculo = linha["veiculo"]
         ind = linha["indicadores"]
         valores = (
             str(veiculo.identificacao or ""), str(veiculo.descricao or ""),
             linha["abastecimento"], ind["uso_periodo"], ind["unidade_uso"],
-            ind["consumo_por_litro"], ind["unidade_consumo"], ind["custo_por_unidade"],
+            ind["consumo_por_litro"], ind["custo_por_unidade"],
             linha["manutencao"], linha["multas"], linha["impostos_taxas"], linha["total_geral"],
         )
         for coluna, valor in enumerate(valores, 1):
@@ -59,18 +59,18 @@ def gerar_excel_custos_ativos(dados, inicio=None, fim=None):
                 celula.number_format = '#,##0.00'
 
     ultima = 4 + len(dados["linhas"])
-    ws.auto_filter.ref = f"A4:L{max(4, ultima)}"
+    ws.auto_filter.ref = f"A4:K{max(4, ultima)}"
     total_linha = ultima + 1
     ws.cell(total_linha, 1, "TOTAIS")
-    for coluna, chave in ((3, "abastecimento"), (9, "manutencao"), (10, "multas"), (11, "impostos_taxas")):
+    for coluna, chave in ((3, "abastecimento"), (8, "manutencao"), (9, "multas"), (10, "impostos_taxas")):
         ws.cell(total_linha, coluna, float(dados["totais"][chave]))
-    ws.cell(total_linha, 12, float(dados["total_geral"]))
+    ws.cell(total_linha, 11, float(dados["total_geral"]))
     for celula in ws[total_linha]:
         celula.font = Font(name="Calibri", bold=True, color="082C52")
         celula.fill = PatternFill("solid", fgColor="DCE8F3")
-        if celula.column in (3, 9, 10, 11, 12):
+        if celula.column in (3, 8, 9, 10, 11):
             celula.number_format = moeda
-    for coluna, largura in enumerate((19, 36, 19, 17, 17, 15, 20, 19, 19, 19, 20, 20), 1):
+    for coluna, largura in enumerate((19, 36, 19, 17, 17, 15, 19, 19, 19, 20, 20), 1):
         ws.column_dimensions[get_column_letter(coluna)].width = largura
     ws.freeze_panes = "C5"
     ws.sheet_view.showGridLines = False
