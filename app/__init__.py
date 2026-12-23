@@ -58,6 +58,8 @@ def create_app(config_overrides=None):
     app.config.from_object(Config)
     if config_overrides:
         app.config.update(config_overrides)
+    from app.tema_reveillon import tema_reveillon_ativo
+    app.jinja_env.globals["tema_reveillon_ativo"] = tema_reveillon_ativo
     app.jinja_env.globals["formatar_moeda_brl"] = _formatar_moeda_brl
     app.jinja_env.globals["formatar_leitura_horimetro"] = formatar_leitura_horimetro
 

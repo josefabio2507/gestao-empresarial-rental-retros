@@ -6,8 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+    {% if tema_reveillon_ativo() %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reveillon.css') }}">
+    {% endif %}
 </head>
-<body>
+<body class="{{ 'login-reveillon' if tema_reveillon_ativo() else '' }}">
+
+    {% if tema_reveillon_ativo() %}
+    <section class="reveillon-login-greeting" aria-label="Mensagem de Ano-Novo">
+        <p class="reveillon-brand">Rental Retros</p>
+        <h2>Feliz 2027!</h2>
+        <p>Que o novo ano traga novas conquistas.</p>
+    </section>
+    {% endif %}
 
     <div class="login-container">
             <div class="login-card">

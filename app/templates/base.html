@@ -44,6 +44,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/administracao.css') }}">
     {% endif %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/department_themes.css') }}">
+    {% if tema_reveillon_ativo() %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reveillon.css') }}">
+    {% endif %}
 </head>
 <body class="app-shell-body {{ 'financeiro-ui' if request.blueprint and request.blueprint.startswith('financeiro') else '' }} {{ 'departamento-pessoal-ui' if ui_departamento_pessoal else '' }} {{ 'pedido-refeicoes-ui' if ui_pedido_refeicoes else '' }} {{ 'suprimentos-fiscal-ui' if ui_suprimentos_fiscal else '' }} {{ 'operacao-ui' if ui_operacao else '' }} {{ 'administracao-ui' if ui_administracao else '' }} {{ 'department-theme-' ~ departamento_tema if departamento_tema else '' }}">
     <div class="app-shell">
