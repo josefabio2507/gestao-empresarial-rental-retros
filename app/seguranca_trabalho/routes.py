@@ -4,6 +4,10 @@ from flask import Blueprint, flash, redirect, render_template, request, send_fil
 from flask_login import current_user, login_required
 
 from app.services.logs_service import registrar_log
+from app.services.seguranca_trabalho_excel_service import (
+    gerar_excel_entregas_epi,
+    nome_arquivo_entregas_epi_excel,
+)
 from app.services.seguranca_trabalho_pdf_service import (
     gerar_pdf_entregas_epi,
     nome_arquivo_entregas_epi_pdf,
@@ -71,6 +75,29 @@ def exportar_epis_pdf():
         as_attachment=True,
         download_name=nome_arquivo_entregas_epi_pdf(),
         mimetype="application/pdf",
+    )
+
+
+@seguranca_trabalho_bp.route("/epis/exportar-excel")
+@login_required
+def exportar_epis_excel():
+    colaboradores = buscar_colaboradores_ativos()
+    itens = buscar_itens_estoque_para_consulta()
+    entregas = buscar_entregas_epi(
+        request.args.get("colaborador_id"),
+        request.args.get("item_id"),
+        request.args.get("tipo_material"),
+    )
+    arquivo = gerar_excel_entregas_epi(entregas, request.args, colaboradores, itens)
+    registrar_log(
+        "seguranca_trabalho_epis_excel_exportado",
+        "Relatorio de EPIs e uniformes exportado em Excel.",
+    )
+    return send_file(
+        arquivo,
+        as_attachment=True,
+        download_name=nome_arquivo_entregas_epi_excel(),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
 
 
