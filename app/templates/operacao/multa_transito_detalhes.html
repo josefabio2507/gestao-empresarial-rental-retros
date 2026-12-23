@@ -107,10 +107,10 @@
             </div>
             {% if pendentes.total %}
             <label for="fornecedor_multa">Fornecedor ou órgão credor</label>
-            <select id="fornecedor_multa" name="fornecedor_id" required>
+            <select id="fornecedor_multa" name="fornecedor_id" data-credor-pesquisavel required>
                 <option value="">Selecione o credor</option>
                 {% for fornecedor in fornecedores_multas %}
-                <option value="{{ fornecedor.id }}">{{ fornecedor.razao_social }}</option>
+                <option value="{{ fornecedor.id }}">{{ fornecedor.razao_social }} · {{ fornecedor.cnpj_cpf or ("#" ~ fornecedor.id) }}</option>
                 {% endfor %}
             </select>
             <p>Os títulos serão enviados para conferência. Verifique se os boletos são cobranças independentes ou alternativas antes de pagar.</p>
@@ -119,4 +119,5 @@
         </form>
     </section>
 </section>
+<script src="{{ url_for('static', filename='js/credor_pesquisavel.js') }}" defer></script>
 {% endblock %}
