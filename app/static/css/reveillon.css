@@ -1,0 +1,103 @@
+/* Carregado somente durante a janela de Réveillon. */
+body.app-shell-body .top-bar {
+    background: linear-gradient(115deg, #071a2f 0%, #123b65 58%, #28234d 100%);
+}
+body.app-shell-body .top-bar::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(53%, 650px);
+    height: 100%;
+    transform: none;
+    background: url("../images/reveillon/banner.svg") right center / contain no-repeat;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 32%);
+    mask-image: linear-gradient(to right, transparent, #000 32%);
+    pointer-events: none;
+}
+body.app-shell-body .top-bar::after {
+    content: 'Feliz 2027';
+    top: auto;
+    right: 18px;
+    bottom: 10px;
+    width: auto;
+    height: auto;
+    padding: 4px 10px;
+    border: 1px solid #dbb65f;
+    border-radius: 20px;
+    background: #0b2141;
+    color: #ffdf91;
+    font: 700 14px/1.2 Arial, sans-serif;
+    pointer-events: none;
+}
+@media (max-width: 700px) {
+    body.app-shell-body .top-bar::after { display: none; }
+    body.app-shell-body .top-bar::before {
+        width: 42%;
+        opacity: .48;
+    }
+}
+
+/* O formulário mantém seus campos e sua ordem. */
+body.login-reveillon {
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: 24px;
+    gap: clamp(24px, 5vw, 90px);
+    background: #08152e url("../images/reveillon/login-bg.webp") center / cover no-repeat;
+}
+.login-reveillon .reveillon-login-greeting {
+    color: #fff3d5;
+    flex: 1 1 0;
+    max-width: 720px;
+    text-align: center;
+    text-shadow: 0 2px 12px #08152e;
+}
+.reveillon-login-greeting .reveillon-brand {
+    font-size: clamp(16px, 2vw, 28px);
+    letter-spacing: .08em;
+    margin: 0 0 12px;
+}
+.reveillon-login-greeting h2 {
+    color: #ffdb82;
+    font: italic 700 clamp(52px, 7vw, 112px)/1.08 Georgia, serif;
+    margin: 0;
+}
+.reveillon-login-greeting p:last-child {
+    font: italic clamp(18px, 2.3vw, 36px)/1.35 Georgia, serif;
+    margin: 16px 0 0;
+}
+.login-reveillon .login-container {
+    box-sizing: border-box;
+    flex: 0 1 460px;
+}
+.login-reveillon .login-card input { box-sizing: border-box; }
+@media (max-width: 760px) {
+    body.login-reveillon {
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: 0;
+        padding: 0 12px 16px;
+        background: #08152e;
+    }
+    .login-reveillon .reveillon-login-greeting {
+        box-sizing: border-box;
+        flex: none;
+        width: calc(100% + 24px);
+        padding: 56px 12px 30px;
+        background: #08152e url("../images/reveillon/login-bg.webp") left center / cover no-repeat;
+    }
+    .reveillon-login-greeting h2 { font-size: clamp(42px, 11vw, 72px); }
+    .reveillon-login-greeting p:last-child { font-size: 19px; margin-top: 8px; }
+    .login-reveillon .login-container {
+        flex: none;
+        width: 100%;
+        padding: 12px 0 0;
+    }
+}
+
+/* Ações existentes continuam em primeiro plano e na posição original. */
+body.app-shell-body .top-bar:has(a, button, input, select, textarea, [role="button"])::after {
+    display: none;
+}
