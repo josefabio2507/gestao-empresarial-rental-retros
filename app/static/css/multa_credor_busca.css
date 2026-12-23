@@ -1,0 +1,8 @@
+.multa-credor-busca { position: relative; width: 100%; }
+.multa-credor-busca input { width: 100%; max-width: 100%; box-sizing: border-box; }
+.multa-credor-painel { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; background: #fff; color: #182b3c; border: 1px solid #c7d2dd; border-radius: 6px; box-shadow: 0 5px 16px #142a4030; }
+.multa-credor-painel[hidden] { display: none; }
+.multa-credor-painel ul { list-style: none; padding: 0; margin: 0; max-height: 230px; overflow-y: auto; }
+.multa-credor-painel li { padding: 9px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.multa-credor-painel li:hover, .multa-credor-painel li.ativo { background: #e0edf8; }
+.multa-credor-aviso { padding: 7px 12px; color: #526475; font-size: .85rem; border-top: 1px solid #e0e5ea; }
