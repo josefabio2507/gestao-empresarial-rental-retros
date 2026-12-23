@@ -42,6 +42,7 @@
         <h2>Documento</h2>
         <div class="form-grid">
             <div class="form-group"><label for="descricao">Descricao</label><input id="descricao" name="descricao" value="{{ titulo.descricao if titulo else '' }}" maxlength="220" data-uppercase required></div>
+            <div class="form-group"><label for="codigo_barras">Código de barras / linha digitável</label><input id="codigo_barras" name="codigo_barras" inputmode="numeric" value="{{ titulo.codigo_barras or '' if titulo else '' }}"></div>
             <div class="form-group"><label for="numero_documento">Numero do documento</label><input id="numero_documento" name="numero_documento" value="{{ titulo.numero_documento if titulo else '' }}" maxlength="80"></div>
             <div class="form-group"><label for="numero_nfe">Numero da NF-e</label><input id="numero_nfe" name="numero_nfe" value="{{ titulo.numero_nfe if titulo else '' }}" maxlength="20"></div>
             <div class="form-group"><label for="chave_acesso_nfe">Chave de acesso da NF-e</label><input id="chave_acesso_nfe" name="chave_acesso_nfe" value="{{ titulo.chave_acesso_nfe if titulo else '' }}" maxlength="44"></div>
