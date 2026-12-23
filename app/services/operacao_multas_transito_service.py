@@ -184,6 +184,15 @@ def salvar_multa_transito(dados, usuario, multa=None):
     # A data de cadastro de um custo legado nao identifica o condutor da infracao.
     legado = local == "Legado" and numero_auto.startswith("0000000000-0-")
     motorista_vinculado = None if legado else motorista_vinculado_na_data(veiculo.id, data_infracao, hora_infracao)
+    if multa and multa.titulos_financeiros:
+        numeros = {v.numero_cobranca for v in multa.titulos_financeiros}
+        if multa.veiculo_id != veiculo.id or (
+            1 in numeros and (multa.valor_multa != valor_multa or multa.data_vencimento != data_vencimento)
+        ) or (
+            2 in numeros and (multa.valor_segunda_cobranca != valor_segunda or multa.data_vencimento_segunda_cobranca != data_segunda)
+        ):
+            return False, "Confira os títulos financeiros antes de alterar o veículo ou cobranças enviadas.", None
+
     multa = multa or OperacaoMultaTransito(usuario_id=usuario.id)
     multa.veiculo_id = veiculo.id
     multa.motorista_vinculado_id = motorista_vinculado.id if motorista_vinculado else None
@@ -223,6 +232,14 @@ def salvar_boleto_multa(dados, multa):
         return False, "Informe data e valor da segunda cobranca juntos."
     if valor_segunda is not None and valor_segunda < 0:
         return False, "Informe um valor valido para a segunda cobranca."
+
+    numeros = {v.numero_cobranca for v in multa.titulos_financeiros}
+    if (
+        1 in numeros and (multa.valor_multa != valor_multa or multa.data_vencimento != data_vencimento)
+    ) or (
+        2 in numeros and (multa.valor_segunda_cobranca != valor_segunda or multa.data_vencimento_segunda_cobranca != data_segunda)
+    ):
+        return False, "Confira os títulos financeiros antes de alterar cobranças enviadas."
 
     multa.valor_multa = valor_multa
     multa.data_vencimento = data_vencimento
