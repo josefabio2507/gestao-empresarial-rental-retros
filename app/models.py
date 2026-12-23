@@ -521,6 +521,8 @@ class OperacaoMultaTransito(db.Model):
     data_vencimento_segunda_cobranca = db.Column(db.Date, nullable=True)
     valor_segunda_cobranca = db.Column(db.Numeric(12, 2), nullable=True)
     observacoes = db.Column(db.Text, nullable=True)
+    codigo_barras_primeira_cobranca = db.Column(db.String(48), nullable=True)
+    codigo_barras_segunda_cobranca = db.Column(db.String(48), nullable=True)
     criado_em = db.Column(db.DateTime, default=agora_brasil, nullable=False)
     atualizado_em = db.Column(db.DateTime, default=agora_brasil, onupdate=agora_brasil, nullable=False)
 
@@ -528,6 +530,7 @@ class OperacaoMultaTransito(db.Model):
     motorista_vinculado = db.relationship("Colaborador", foreign_keys=[motorista_vinculado_id])
     motorista_indicado = db.relationship("Colaborador", foreign_keys=[motorista_indicado_id])
     usuario = db.relationship("Usuario")
+    titulos_financeiros = db.relationship("OperacaoMultaTituloPagar", back_populates="multa")
 
     __table_args__ = (
         db.CheckConstraint(
@@ -560,6 +563,24 @@ class OperacaoMultaTransito(db.Model):
 
     def __repr__(self):
         return f"<OperacaoMultaTransito veiculo={self.veiculo_id} auto={self.numero_auto_infracao}>"
+
+
+class OperacaoMultaTituloPagar(db.Model):
+    __tablename__ = "operacao_multa_titulos_pagar"
+
+    multa_id = db.Column(db.Integer, db.ForeignKey("operacao_multas_transito.id"), primary_key=True)
+    numero_cobranca = db.Column(db.Integer, primary_key=True)
+    titulo_id = db.Column(
+        db.Integer, db.ForeignKey("financeiro_contas_pagar_titulos.id"), nullable=False, unique=True
+    )
+
+    multa = db.relationship("OperacaoMultaTransito", back_populates="titulos_financeiros")
+    titulo = db.relationship("FinanceiroContaPagarTitulo")
+
+    __table_args__ = (
+        db.CheckConstraint("numero_cobranca in (1, 2)", name="ck_multa_titulo_numero_cobranca"),
+    )
+
 
 
 class OperacaoImpostoTaxa(db.Model):
@@ -2434,6 +2455,7 @@ class FinanceiroContaPagarTitulo(db.Model):
     fornecedor_cnpj_cpf_snapshot = db.Column(db.String(14), nullable=True, index=True)
     descricao = db.Column(db.String(220), nullable=False, index=True)
     numero_documento = db.Column(db.String(80), nullable=True, index=True)
+    codigo_barras = db.Column(db.String(48), nullable=True)
     numero_nfe = db.Column(db.String(20), nullable=True, index=True)
     chave_acesso_nfe = db.Column(db.String(44), nullable=True, index=True)
     ordem_compra_id = db.Column(

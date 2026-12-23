@@ -38,6 +38,7 @@ from app.services.operacao_impostos_taxas_service import (
     salvar_impostos_taxas,
     veiculos_para_impostos_taxas,
 )
+from app.services.operacao_multa_financeiro_service import fornecedores_multas, gerar_titulos_multa, salvar_codigos_multa
 from app.services.operacao_multas_transito_service import (
     CIDADES_MULTA,
     GRAVIDADES_MULTA,
@@ -439,6 +440,8 @@ def ver_multa_transito(multa_id):
         cidades=dict(CIDADES_MULTA),
         gravidades=dict(GRAVIDADES_MULTA),
         formatar_moeda_brl=formatar_moeda_brl,
+        fornecedores_multas=fornecedores_multas(),
+        titulos_financeiros={v.numero_cobranca: v.titulo for v in multa.titulos_financeiros},
     )
 
 
@@ -465,6 +468,33 @@ def cadastrar_boleto_multa(multa_id):
         dados=request.form,
         formatar_moeda_brl=formatar_moeda_brl,
     )
+
+
+@operacao_bp.route("/multas-transito/<int:multa_id>/codigos-barras", methods=["POST"])
+@login_required
+@module_permission_required("operacao", MODULO_MULTAS_TRANSITO, "criar")
+def salvar_codigos_barras_multa(multa_id):
+    sucesso, mensagem = salvar_codigos_multa(multa_id, request.form)
+    if sucesso:
+        registrar_log("operacao_multa_codigos_barras_salvos", f"Códigos de barras da multa salvos. ID: {multa_id}.")
+    flash(mensagem, "success" if sucesso else "warning")
+    return redirect(url_for("operacao.ver_multa_transito", multa_id=multa_id))
+
+
+@operacao_bp.route("/multas-transito/<int:multa_id>/enviar-financeiro", methods=["POST"])
+@login_required
+@module_permission_required("operacao", MODULO_MULTAS_TRANSITO, "criar")
+def enviar_multa_financeiro(multa_id):
+    sucesso, mensagem = gerar_titulos_multa(
+        multa_id,
+        request.form.getlist("numeros_cobranca", type=int),
+        request.form.get("fornecedor_id", type=int),
+        current_user,
+    )
+    if sucesso:
+        registrar_log("operacao_multa_enviada_financeiro", f"Títulos da multa enviados. ID: {multa_id}.")
+    flash(mensagem, "success" if sucesso else "warning")
+    return redirect(url_for("operacao.ver_multa_transito", multa_id=multa_id))
 
 
 @operacao_bp.route("/multas-transito/motorista-vinculado")
