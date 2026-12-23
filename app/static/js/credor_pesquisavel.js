@@ -53,4 +53,15 @@
         }
         sincronizar();
     });
+    document.querySelectorAll("form[data-cobrancas-financeiro]").forEach((form) => {
+        const cobrancas = Array.from(form.querySelectorAll('input[name="numeros_cobranca"]:not(:disabled)'));
+        if (!cobrancas.length) return;
+
+        const validarSelecao = () => {
+            const selecionada = cobrancas.some((campo) => campo.checked);
+            cobrancas[0].setCustomValidity(selecionada ? "" : "Selecione ao menos um boleto para enviar.");
+        };
+        cobrancas.forEach((campo) => campo.addEventListener("change", validarSelecao));
+        validarSelecao();
+    });
 })();
