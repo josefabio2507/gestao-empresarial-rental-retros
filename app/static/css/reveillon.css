@@ -86,10 +86,10 @@ body.login-reveillon {
         flex: none;
         width: calc(100% + 24px);
         padding: 56px 12px 30px;
-        background: #08152e url("../images/reveillon/login-bg.webp") left center / cover no-repeat;
+        background: linear-gradient(to bottom, rgba(8, 21, 46, .08), rgba(8, 21, 46, .76) 66%, rgba(8, 21, 46, .62)), url("../images/reveillon/login-bg.webp") left center / cover no-repeat;
     }
     .reveillon-login-greeting h2 { font-size: clamp(42px, 11vw, 72px); }
-    .reveillon-login-greeting p:last-child { font-size: 19px; margin-top: 8px; }
+    .reveillon-login-greeting p:last-child { font-size: 19px; margin: 8px auto 0; max-width: 320px; }
     .login-reveillon .login-container {
         flex: none;
         width: 100%;
