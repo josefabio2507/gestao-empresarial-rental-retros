@@ -85,7 +85,7 @@
 
     <section class="details-card multa-secao">
         <div class="multa-secao-cabecalho"><div><span class="multa-secao-kicker">Financeiro</span><h2>Títulos a pagar</h2></div></div>
-        <form method="post" action="{{ url_for('operacao.enviar_multa_financeiro', multa_id=multa.id) }}">
+        <form method="post" data-cobrancas-financeiro action="{{ url_for('operacao.enviar_multa_financeiro', multa_id=multa.id) }}">
             {% set cobrancas = [(1, multa.valor_multa, multa.data_vencimento), (2, multa.valor_segunda_cobranca, multa.data_vencimento_segunda_cobranca)] %}
             {% set pendentes = namespace(total=0) %}
             <div class="multa-campos">
@@ -96,7 +96,7 @@
                     <p>Título #{{ titulos_financeiros[numero].id }} · {{ titulos_financeiros[numero].status }}</p>
                     {% elif valor is not none and valor > 0 and vencimento %}
                     {% set pendentes.total = pendentes.total + 1 %}
-                    <label><input type="checkbox" name="numeros_cobranca" value="{{ numero }}" checked>
+                    <label><input type="checkbox" name="numeros_cobranca" value="{{ numero }}">
                         {{ numero }}ª cobrança · {{ formatar_moeda_brl(valor) }} · {{ vencimento.strftime('%d/%m/%Y') }}
                     </label>
                     {% else %}
@@ -106,6 +106,7 @@
                 {% endfor %}
             </div>
             {% if pendentes.total %}
+            <p>Selecione o boleto que deseja enviar ao Financeiro.</p>
             <label for="fornecedor_multa">Fornecedor ou órgão credor</label>
             <select id="fornecedor_multa" name="fornecedor_id" data-credor-pesquisavel required>
                 <option value="">Selecione o credor</option>
