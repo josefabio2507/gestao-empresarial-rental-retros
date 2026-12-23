@@ -87,6 +87,18 @@ def _registrar_log(evento, mensagem):
         pass
 
 
+def normalizar_codigo_barras(valor):
+    valor = (valor or "").strip()
+    if not valor:
+        return None
+    if re.search(r"[^0-9\s.\-]", valor):
+        raise ValueError("Código de barras deve conter apenas números e separadores.")
+    codigo = re.sub(r"[\s.\-]", "", valor)
+    if len(codigo) not in (44, 47, 48):
+        raise ValueError("Informe um código de barras com 44, 47 ou 48 dígitos.")
+    return codigo
+
+
 def normalizar_documento(valor):
     return re.sub(r"\D", "", (valor or "")) or None
 
@@ -1401,6 +1413,8 @@ def salvar_titulo(dados, titulo=None, usuario=None, commit=True):
         titulo.fornecedor_cnpj_cpf_snapshot = fornecedor_documento
         titulo.descricao = descricao
         titulo.numero_documento = normalizar_texto(dados.get("numero_documento"), upper=False) or None
+        if "codigo_barras" in dados:
+            titulo.codigo_barras = normalizar_codigo_barras(dados.get("codigo_barras"))
         titulo.numero_nfe = normalizar_texto(dados.get("numero_nfe"), upper=False) or None
         titulo.chave_acesso_nfe = normalizar_documento(dados.get("chave_acesso_nfe"))
         titulo.origem_lancamento = origem
