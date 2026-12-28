@@ -115,6 +115,7 @@ def buscar_colaborador_por_id(colaborador_id):
 
 def buscar_colaboradores(filtro_texto=None, equipe_id=None):
     query = Colaborador.query.join(Equipe)
+    equipe_id = normalizar_equipe_id(equipe_id)
 
     if filtro_texto:
         filtro = filtro_texto.strip()
