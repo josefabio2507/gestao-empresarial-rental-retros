@@ -108,7 +108,9 @@ def index():
     sincronizar_statuses()
     status = request.args.get("status", "").strip()
     busca = request.args.get("q", "").strip()
-    query = FeriasColaborador.query.join(Colaborador).order_by(FeriasColaborador.inicio_ferias.asc())
+    query = FeriasColaborador.query.join(Colaborador).order_by(
+        FeriasColaborador.criado_em.desc(), FeriasColaborador.id.desc()
+    )
     if status:
         query = query.filter(FeriasColaborador.status == status)
     if busca:
