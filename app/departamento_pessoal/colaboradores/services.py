@@ -113,7 +113,7 @@ def buscar_colaborador_por_id(colaborador_id):
     return Colaborador.query.get(colaborador_id)
 
 
-def buscar_colaboradores(filtro_texto=None, equipe_id=None):
+def buscar_colaboradores(filtro_texto=None, equipe_id=None, status=None):
     query = Colaborador.query.join(Equipe)
     equipe_id = normalizar_equipe_id(equipe_id)
 
@@ -133,6 +133,11 @@ def buscar_colaboradores(filtro_texto=None, equipe_id=None):
 
     if equipe_id:
         query = query.filter(Colaborador.equipe_id == equipe_id)
+
+    if status == "ativo":
+        query = query.filter(Colaborador.ativo.is_(True))
+    elif status == "inativo":
+        query = query.filter(Colaborador.ativo.is_(False))
 
     return query.order_by(Colaborador.nome.asc()).all()
 

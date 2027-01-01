@@ -33,10 +33,12 @@ colaboradores_bp = Blueprint("colaboradores", __name__)
 def listar_colaboradores():
     filtro_texto = request.args.get("q", "").strip()
     equipe_id = request.args.get("equipe_id", "").strip()
+    status = request.args.get("status", "").strip()
 
     colaboradores = buscar_colaboradores(
         filtro_texto=filtro_texto,
         equipe_id=equipe_id if equipe_id else None,
+        status=status,
     )
 
     equipes = buscar_equipes_ativas()
@@ -71,6 +73,7 @@ def listar_colaboradores():
         equipes=equipes,
         filtro_texto=filtro_texto,
         equipe_id_selecionada=equipe_id,
+        status_selecionado=status,
         formatar_cpf=formatar_cpf,
         formatar_telefone=formatar_telefone,
         pode_criar=pode_criar,
