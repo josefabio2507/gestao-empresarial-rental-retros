@@ -134,7 +134,11 @@
       for (const status of statusFerias) {
         const selo = document.createElement("span");
         selo.className = "vt-status-ferias vt-status-ferias-" + status.replaceAll("_", "-");
-        selo.textContent = status === "em_andamento" ? "Em férias" : "Férias programadas";
+        const rotulo = status === "em_andamento" ? "Em férias" : "Férias programadas";
+        const periodosStatus = ferias
+          .filter(registro => registro.status === status)
+          .map(registro => registro.periodo);
+        selo.textContent = rotulo + ": " + periodosStatus.join(", ");
         selo.title = periodos.join(" | ");
         selo.setAttribute("aria-label", selo.title);
         celulaNome.append(document.createElement("br"), selo);
