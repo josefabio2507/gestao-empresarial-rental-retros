@@ -1,6 +1,23 @@
 {% extends "base.html" %}
 
 {% block content %}
+<style>
+    .vt-lista-pedidos-scroll {
+        height: min(42rem, 70vh);
+        overflow: auto;
+        scrollbar-gutter: stable;
+        border: 1px solid #d7e0eb;
+        border-radius: .5rem;
+    }
+    .vt-lista-pedidos-scroll .table { margin: 0; }
+    .vt-lista-pedidos-scroll .table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #eef4fb;
+    }
+    .vt-lista-pedidos-scroll:focus-visible { outline: 2px solid #2379d0; outline-offset: 2px; }
+</style>
 <section class="page">
     <div class="top-bar">
         <div>
@@ -40,7 +57,8 @@
         </div>
     </form>
 
-    <div class="table-card table-responsive">
+    <div class="table-card">
+        <div class="vt-lista-pedidos-scroll table-responsive" role="region" aria-label="Lista de pedidos de vale transporte" tabindex="0">
         <table class="table">
             <thead>
                 <tr>
@@ -108,6 +126,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
 </section>
 {% endblock %}
