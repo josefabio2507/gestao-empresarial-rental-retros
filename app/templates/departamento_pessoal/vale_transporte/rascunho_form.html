@@ -28,7 +28,7 @@
       </div>
       <p id="aviso-editor" role="status"></p>
       <table class="table">
-        <thead><tr><th>Matrícula</th><th>Colaborador</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Total a pagar</th><th>Observação</th><th>Ação</th></tr></thead>
+        <thead><tr><th>Matrícula</th><th>Colaborador</th><th>Equipe</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Total a pagar</th><th>Observação</th><th>Ação</th></tr></thead>
         <tbody id="itens-pedido"></tbody>
       </table>
     </div>
@@ -62,7 +62,7 @@
       const linha = tabela.insertRow();
       linha.className = "vazio";
       const celula = linha.insertCell();
-      celula.colSpan = 10;
+      celula.colSpan = 11;
       celula.textContent = "Nenhum colaborador no rascunho.";
     }
   }
