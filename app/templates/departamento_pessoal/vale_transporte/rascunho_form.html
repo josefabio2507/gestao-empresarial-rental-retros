@@ -17,11 +17,25 @@
     <div class="table-card table-responsive" style="margin-top:1rem">
       <div class="table-section-heading"><h2>Colaboradores e vale-transporte</h2></div>
       <div class="form-group">
+        <label for="filtro-equipe-colaborador">Filtrar lista por equipe</label>
+        <select id="filtro-equipe-colaborador">
+          <option value="">Todas as equipes</option>
+          {% set ns = namespace(equipes=[]) %}
+          {% for colaborador in colaboradores %}
+            {% set equipe_nome = colaborador.equipe.nome if colaborador.equipe else "-" %}
+            {% if equipe_nome not in ns.equipes %}
+              {% set ns.equipes = ns.equipes + [equipe_nome] %}
+              <option value="{{ equipe_nome }}">{{ equipe_nome }}</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
         <label for="novo-colaborador">Adicionar colaborador</label>
         <select id="novo-colaborador">
           <option value="">Selecione...</option>
           {% for colaborador in colaboradores %}
-            <option value="{{ colaborador.id }}" data-matricula="{{ colaborador.matricula }}" data-nome="{{ colaborador.nome }}">{{ colaborador.matricula }} - {{ colaborador.nome }} — {{ colaborador.equipe.nome if colaborador.equipe else "-" }}</option>
+            <option value="{{ colaborador.id }}" data-matricula="{{ colaborador.matricula }}" data-nome="{{ colaborador.nome }}" data-equipe="{{ colaborador.equipe.nome if colaborador.equipe else "-" }}">{{ colaborador.matricula }} - {{ colaborador.nome }} — {{ colaborador.equipe.nome if colaborador.equipe else "-" }}</option>
           {% endfor %}
         </select>
         <button class="btn btn-secondary" type="button" id="adicionar-colaborador">Adicionar</button>
@@ -50,7 +64,19 @@
   };
   const tabela = document.getElementById("itens-pedido");
   const selectColab = document.getElementById("novo-colaborador");
+  const filtroEquipe = document.getElementById("filtro-equipe-colaborador");
+  const opcoesColaboradores = [...selectColab.options].slice(1);
   const aviso = document.getElementById("aviso-editor");
+  function filtrarColaboradoresPorEquipe() {
+    const equipeSelecionada = filtroEquipe.value;
+    for (const opcao of opcoesColaboradores) {
+      const ocultar = Boolean(equipeSelecionada && opcao.dataset.equipe !== equipeSelecionada);
+      opcao.hidden = ocultar;
+      opcao.disabled = ocultar;
+    }
+    if (selectColab.selectedOptions[0]?.hidden) selectColab.value = "";
+  }
+  filtroEquipe.addEventListener("change", filtrarColaboradoresPorEquipe);
   const form = tabela.closest("form");
   const empresa = form.elements.empresa_transporte;
   const prazo = form.elements.prazo_pagamento;
