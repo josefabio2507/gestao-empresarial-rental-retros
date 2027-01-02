@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import logging
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import re
@@ -8,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 PORTAL_URL_PADRAO = "https://webclient.citymais.com.br/wfm_Home.aspx"
 FUSO_BRASIL = ZoneInfo("America/Sao_Paulo")
+logger = logging.getLogger(__name__)
 
 
 class CityTransportesPortalErro(RuntimeError):
@@ -583,6 +585,7 @@ def enviar_arquivo_city_transportes(
 
     navegador = None
     envio_iniciado = False
+    etapa = "iniciar navegador"
     try:
         with playwright_factory() as playwright:
             opcoes = {"headless": bool(headless)}
@@ -592,6 +595,7 @@ def enviar_arquivo_city_transportes(
             contexto = navegador.new_context(ignore_https_errors=True)
             page = contexto.new_page()
             page.set_default_timeout(timeout_ms)
+            etapa = "autenticar no Portal City"
             _autenticar(
                 page,
                 documento,
@@ -599,10 +603,13 @@ def enviar_arquivo_city_transportes(
                 portal_url,
                 timeout_ms,
             )
+            etapa = "consultar Histórico antes do envio"
             _abrir_historico(page, timeout_ms)
             pedido_anterior = _primeiro_pedido_historico(page)
 
+            etapa = "abrir a tela de importação"
             campo_arquivo = _abrir_processamento(page, timeout_ms)
+            etapa = "anexar o arquivo 0800"
             campo_arquivo.set_input_files(
                 {
                     "name": nome_arquivo,
@@ -628,10 +635,13 @@ def enviar_arquivo_city_transportes(
                     "Não foi possível localizar o botão Processar na tela de importação do Portal City."
                 )
             envio_iniciado = True
+            etapa = "acionar Processar no Portal City"
             botao_processar.click()
             # O Portal City pode levar até 30 segundos para registrar o pedido.
+            etapa = "aguardar processamento do arquivo no Portal City"
             page.wait_for_timeout(30_000)
 
+            etapa = "conferir o novo pedido no Histórico da City"
             valor_esperado = Decimal(str(valor_esperado)).quantize(Decimal("0.01"))
             data_hoje = datetime.now(FUSO_BRASIL).date()
             for tentativa in range(12):
@@ -674,9 +684,14 @@ def enviar_arquivo_city_transportes(
             ) from erro
         raise
     except Exception as erro:
+        logger.exception(
+            "Falha imprevista no envio do arquivo City (etapa=%s; envio_iniciado=%s).",
+            etapa,
+            envio_iniciado,
+        )
         raise CityTransportesPortalErro(
-            "Ocorreu uma falha durante o envio ao Portal City. Confira o Histórico de Pedidos "
-            "antes de repetir a operação.",
+            f"Ocorreu uma falha na etapa '{etapa}' ({type(erro).__name__}) durante o envio ao Portal City. "
+            "Confira o Histórico de Pedidos antes de repetir a operação.",
             envio_iniciado=envio_iniciado,
         ) from erro
     finally:
