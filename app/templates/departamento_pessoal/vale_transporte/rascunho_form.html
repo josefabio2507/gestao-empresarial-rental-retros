@@ -21,7 +21,7 @@
         <select id="novo-colaborador">
           <option value="">Selecione...</option>
           {% for colaborador in colaboradores %}
-            <option value="{{ colaborador.id }}">{{ colaborador.matricula }} - {{ colaborador.nome }} — {{ colaborador.equipe.nome if colaborador.equipe else "-" }}</option>
+            <option value="{{ colaborador.id }}" data-matricula="{{ colaborador.matricula }}" data-nome="{{ colaborador.nome }}">{{ colaborador.matricula }} - {{ colaborador.nome }} — {{ colaborador.equipe.nome if colaborador.equipe else "-" }}</option>
           {% endfor %}
         </select>
         <button class="btn btn-secondary" type="button" id="adicionar-colaborador">Adicionar</button>
@@ -173,8 +173,9 @@
       aviso.textContent = "O colaborador não possui vínculo ativo para a empresa e o prazo selecionados.";
       return;
     }
-    const partes = selectColab.selectedOptions[0].textContent.split(" - ");
-    const matricula = partes.shift(), nome = partes.join(" - ");
+    const opcaoColaborador = selectColab.selectedOptions[0];
+    const matricula = opcaoColaborador.dataset.matricula;
+    const nome = opcaoColaborador.dataset.nome;
     for (const v of vinculos) adicionar({
       colaborador_id: id, matricula, nome,
       vinculo_id: v.id, pagamento: v.pagamento, dias: form.elements.quantidade_dias.value,
