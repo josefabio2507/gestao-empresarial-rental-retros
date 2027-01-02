@@ -7,7 +7,7 @@
   </div>
   <form method="post" action="{{ url_for('vale_transporte.editar_rascunho_pedido_vale_transporte', pedido_id=pedido.id) }}">
     <div class="filter-card"><div class="filter-form">
-      <div class="form-group"><label>Compet�ncia</label><input name="competencia" value="{{ request.form.get("competencia", pedido.competencia) }}" required></div>
+      <div class="form-group"><label>Competência</label><input name="competencia" value="{{ request.form.get("competencia", pedido.competencia) }}" required></div>
       <div class="form-group"><label>Data inicial</label><input type="date" name="data_inicial" value="{{ request.form.get("data_inicial", pedido.data_inicial.isoformat()) }}" required></div>
       <div class="form-group"><label>Data final</label><input type="date" name="data_final" value="{{ request.form.get("data_final", pedido.data_final.isoformat()) }}" required></div>
       <div class="form-group"><label>Dias pagos</label><input type="number" name="quantidade_dias" value="{{ request.form.get("quantidade_dias", pedido.quantidade_dias_padrao) }}" min="1" required></div>
@@ -35,20 +35,20 @@
         <select id="novo-colaborador">
           <option value="">Selecione...</option>
           {% for colaborador in colaboradores %}
-            <option value="{{ colaborador.id }}" data-matricula="{{ colaborador.matricula }}" data-nome="{{ colaborador.nome }}" data-equipe="{{ colaborador.equipe.nome if colaborador.equipe else "-" }}">{{ colaborador.matricula }} - {{ colaborador.nome }} � {{ colaborador.equipe.nome if colaborador.equipe else "-" }}</option>
+            <option value="{{ colaborador.id }}" data-matricula="{{ colaborador.matricula }}" data-nome="{{ colaborador.nome }}" data-equipe="{{ colaborador.equipe.nome if colaborador.equipe else "-" }}">{{ colaborador.matricula }} - {{ colaborador.nome }} — {{ colaborador.equipe.nome if colaborador.equipe else "-" }}</option>
           {% endfor %}
         </select>
         <button class="btn btn-secondary" type="button" id="adicionar-colaborador">Adicionar</button>
       </div>
       <p id="aviso-editor" role="status"></p>
       <table class="table">
-        <thead><tr><th>Matr�cula</th><th>Colaborador</th><th>Equipe</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Total a pagar</th><th>Observa��o</th><th>A��o</th></tr></thead>
+        <thead><tr><th>Matrícula</th><th>Colaborador</th><th>Equipe</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Total a pagar</th><th>Observação</th><th>Ação</th></tr></thead>
         <tbody id="itens-pedido"></tbody>
       </table>
     </div>
     <div class="page-actions">
-      <button class="btn btn-primary" name="acao" value="salvar_rascunho">Salvar altera��es</button>
-      <button class="btn btn-success" name="acao" value="gerar" onclick="return confirm('Gerar este pedido? Ele n�o poder� mais ser editado.');">Gerar Pedido</button>
+      <button class="btn btn-primary" name="acao" value="salvar_rascunho">Salvar alterações</button>
+      <button class="btn btn-success" name="acao" value="gerar" onclick="return confirm('Gerar este pedido? Ele não poderá mais ser editado.');">Gerar Pedido</button>
     </div>
   </form>
 </section>
@@ -135,7 +135,7 @@
     const observacao = document.createElement("input");
     observacao.type = "text";
     observacao.value = item.observacao ?? "";
-    observacao.setAttribute("aria-label", "Observa��o");
+    observacao.setAttribute("aria-label", "Observação");
     linha.insertCell().append(observacao);
     campos.observacao = observacao;
     const parseValor = valor => {
@@ -169,7 +169,7 @@
     }
     preencher(item.vinculo_id);
     if (!escolha.value && item.linha_anterior) {
-      aviso.textContent = "Uma linha anterior est� indispon�vel para os filtros atuais. Selecione uma linha v�lida ou remova o item.";
+      aviso.textContent = "Uma linha anterior está indisponível para os filtros atuais. Selecione uma linha válida ou remova o item.";
     }
     if (item.pagamento) pagamento.value = item.pagamento;
     escolha.addEventListener("change", () => {
@@ -192,18 +192,18 @@
   atualizarVazio();
   for (const filtro of [empresa, prazo]) filtro.addEventListener("change", () => {
     for (const linha of tabela.rows) linha.atualizarOpcoes?.();
-    aviso.textContent = "Confira as linhas ap�s alterar a empresa ou o prazo.";
+    aviso.textContent = "Confira as linhas após alterar a empresa ou o prazo.";
   });
   document.getElementById("adicionar-colaborador").addEventListener("click", () => {
     const id = Number(selectColab.value);
     if (!id) return;
     if ([...tabela.rows].some(linha => Number(linha.dataset.colaborador) === id)) {
-      aviso.textContent = "Este colaborador j� est� no pedido.";
+      aviso.textContent = "Este colaborador já está no pedido.";
       return;
     }
     const vinculos = opcoes.filter(v => v.colaborador_id === id && elegivel(v));
     if (!vinculos.length) {
-      aviso.textContent = "O colaborador n�o possui v�nculo ativo para a empresa e o prazo selecionados.";
+      aviso.textContent = "O colaborador não possui vínculo ativo para a empresa e o prazo selecionados.";
       return;
     }
     const opcaoColaborador = selectColab.selectedOptions[0];
@@ -220,4 +220,3 @@
 })();
 </script>
 {% endblock %}
-
