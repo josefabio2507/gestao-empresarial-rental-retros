@@ -1,5 +1,5 @@
 from io import BytesIO
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 import json
 import zipfile
@@ -19,6 +19,7 @@ from flask_login import current_user
 from app.decorators import module_permission_required
 from app.extensions import db
 from app.models import (
+    FeriasColaborador,
     LinhaOnibus,
     ValeTransporteColaboradorLinha,
     ValeTransporteIntegracaoCityTransportes,
@@ -389,10 +390,44 @@ def editar_rascunho_pedido_vale_transporte(pedido_id):
                 "desconto": request.form.get(f"valor_desconto_{chave}", ""),
                 "observacao": request.form.get(f"observacao_{chave}", ""),
             })
+    colaboradores = listar_colaboradores_para_filtro_pedido()
+    data_inicio_destaque = pedido.data_inicial
+    data_fim_destaque = pedido.data_final
+    if request.method == "POST":
+        try:
+            data_inicio_destaque = date.fromisoformat(request.form.get("data_inicial", ""))
+            data_fim_destaque = date.fromisoformat(request.form.get("data_final", ""))
+        except ValueError:
+            pass
+    ferias_por_colaborador = {}
+    colaboradores_ids = [colaborador.id for colaborador in colaboradores]
+    if colaboradores_ids:
+        registros_ferias = (
+            FeriasColaborador.query
+            .filter(
+                FeriasColaborador.colaborador_id.in_(colaboradores_ids),
+                FeriasColaborador.status.in_(("programada", "em_andamento")),
+                FeriasColaborador.aprovacao_status != "reprovada",
+                FeriasColaborador.inicio_ferias <= data_fim_destaque,
+                FeriasColaborador.fim_ferias >= data_inicio_destaque,
+            )
+            .order_by(FeriasColaborador.inicio_ferias.asc())
+            .all()
+        )
+        for ferias in registros_ferias:
+            ferias_por_colaborador.setdefault(ferias.colaborador_id, []).append({
+                "status": ferias.status,
+                "periodo": (
+                    f"{ferias.inicio_ferias.strftime('%d/%m/%Y')} a "
+                    f"{ferias.fim_ferias.strftime('%d/%m/%Y')}"
+                ),
+            })
+
     return render_template(
         "departamento_pessoal/vale_transporte/rascunho_form.html",
         pedido=pedido,
-        colaboradores=listar_colaboradores_para_filtro_pedido(),
+        colaboradores=colaboradores,
+        ferias_por_colaborador=ferias_por_colaborador,
         opcoes_vinculos=opcoes_vinculos,
         itens_editor=itens_editor,
         tipos_pagamento=TIPOS_PAGAMENTO,
