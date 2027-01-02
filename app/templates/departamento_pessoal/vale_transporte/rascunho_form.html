@@ -17,7 +17,7 @@
     <div class="table-card table-responsive" style="margin-top:1rem">
       <div class="table-section-heading"><h2>Colaboradores e vale-transporte</h2></div>
       <div class="form-group">
-        <label for="filtro-equipe-colaborador">Filtrar lista por equipe</label>
+        <label for="filtro-equipe-colaborador">Filtrar colaboradores do pedido por equipe</label>
         <select id="filtro-equipe-colaborador">
           <option value="">Todas as equipes</option>
           {% set ns = namespace(equipes=[]) %}
@@ -65,18 +65,23 @@
   const tabela = document.getElementById("itens-pedido");
   const selectColab = document.getElementById("novo-colaborador");
   const filtroEquipe = document.getElementById("filtro-equipe-colaborador");
-  const opcoesColaboradores = [...selectColab.options].slice(1);
   const aviso = document.getElementById("aviso-editor");
-  function filtrarColaboradoresPorEquipe() {
+  function filtrarItensPorEquipe() {
     const equipeSelecionada = filtroEquipe.value;
-    for (const opcao of opcoesColaboradores) {
-      const ocultar = Boolean(equipeSelecionada && opcao.dataset.equipe !== equipeSelecionada);
-      opcao.hidden = ocultar;
-      opcao.disabled = ocultar;
+    tabela.querySelector(".filtro-vazio")?.remove();
+    const linhas = [...tabela.querySelectorAll("tr[data-colaborador]")];
+    for (const linha of linhas) {
+      linha.hidden = Boolean(equipeSelecionada && linha.dataset.equipe !== equipeSelecionada);
     }
-    if (selectColab.selectedOptions[0]?.hidden) selectColab.value = "";
+    if (equipeSelecionada && linhas.length && !linhas.some(linha => !linha.hidden)) {
+      const linha = tabela.insertRow();
+      linha.className = "filtro-vazio";
+      const celula = linha.insertCell();
+      celula.colSpan = 11;
+      celula.textContent = "Nenhum colaborador do pedido nesta equipe.";
+    }
   }
-  filtroEquipe.addEventListener("change", filtrarColaboradoresPorEquipe);
+  filtroEquipe.addEventListener("change", filtrarItensPorEquipe);
   const form = tabela.closest("form");
   const empresa = form.elements.empresa_transporte;
   const prazo = form.elements.prazo_pagamento;
@@ -96,6 +101,7 @@
     tabela.querySelector(".vazio")?.remove();
     const linha = tabela.insertRow();
     linha.dataset.colaborador = item.colaborador_id;
+    linha.dataset.equipe = equipesPorColaborador[item.colaborador_id] || "-";
     linha.insertCell().textContent = item.matricula;
     linha.insertCell().textContent = item.nome;
     linha.insertCell().textContent = equipesPorColaborador[item.colaborador_id] || "-";
@@ -180,6 +186,7 @@
     remover.textContent = "Remover";
     remover.addEventListener("click", () => { linha.remove(); atualizarVazio(); });
     linha.insertCell().append(remover);
+    filtrarItensPorEquipe();
   }
   for (const item of itens) adicionar(item);
   atualizarVazio();
