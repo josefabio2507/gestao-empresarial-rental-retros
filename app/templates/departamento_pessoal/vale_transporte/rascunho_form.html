@@ -21,14 +21,14 @@
         <select id="novo-colaborador">
           <option value="">Selecione...</option>
           {% for colaborador in colaboradores %}
-            <option value="{{ colaborador.id }}">{{ colaborador.matricula }} - {{ colaborador.nome }}</option>
+            <option value="{{ colaborador.id }}">{{ colaborador.matricula }} - {{ colaborador.nome }} — {{ colaborador.equipe.nome if colaborador.equipe else "-" }}</option>
           {% endfor %}
         </select>
         <button class="btn btn-secondary" type="button" id="adicionar-colaborador">Adicionar</button>
       </div>
       <p id="aviso-editor" role="status"></p>
       <table class="table">
-        <thead><tr><th>Matrícula</th><th>Colaborador</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Observação</th><th>Ação</th></tr></thead>
+        <thead><tr><th>Matrícula</th><th>Colaborador</th><th>Equipe</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Total a pagar</th><th>Observação</th><th>Ação</th></tr></thead>
         <tbody id="itens-pedido"></tbody>
       </table>
     </div>
@@ -43,6 +43,11 @@
   const opcoes = {{ opcoes_vinculos|tojson }};
   const itens = {{ itens_editor|tojson }};
   const formas = {{ tipos_pagamento|tojson }};
+  const equipesPorColaborador = {
+    {% for colaborador in colaboradores %}
+      "{{ colaborador.id }}": {{ (colaborador.equipe.nome if colaborador.equipe else "-")|tojson }}{% if not loop.last %},{% endif %}
+    {% endfor %}
+  };
   const tabela = document.getElementById("itens-pedido");
   const selectColab = document.getElementById("novo-colaborador");
   const aviso = document.getElementById("aviso-editor");
@@ -57,7 +62,7 @@
       const linha = tabela.insertRow();
       linha.className = "vazio";
       const celula = linha.insertCell();
-      celula.colSpan = 9;
+      celula.colSpan = 11;
       celula.textContent = "Nenhum colaborador no rascunho.";
     }
   }
@@ -67,6 +72,7 @@
     linha.dataset.colaborador = item.colaborador_id;
     linha.insertCell().textContent = item.matricula;
     linha.insertCell().textContent = item.nome;
+    linha.insertCell().textContent = equipesPorColaborador[item.colaborador_id] || "-";
     const escolha = document.createElement("select");
     escolha.name = "vinculos_ids";
     escolha.required = true;
@@ -80,8 +86,7 @@
     for (const [campo, valor, tipo] of [
       ["quantidade_dias", item.dias, "number"],
       ["valor_acrescimo", item.acrescimo, "text"],
-      ["valor_desconto", item.desconto, "text"],
-      ["observacao", item.observacao, "text"]
+      ["valor_desconto", item.desconto, "text"]
     ]) {
       const entrada = document.createElement("input");
       entrada.type = tipo;
@@ -90,6 +95,32 @@
       if (tipo === "number") { entrada.min = "1"; entrada.required = true; }
       linha.insertCell().append(entrada);
       campos[campo] = entrada;
+    }
+    const totalCelula = linha.insertCell();
+    const totalExibido = document.createElement("strong");
+    totalExibido.className = "vt-total";
+    totalCelula.append(totalExibido);
+    const observacao = document.createElement("input");
+    observacao.type = "text";
+    observacao.value = item.observacao ?? "";
+    observacao.setAttribute("aria-label", "Observação");
+    linha.insertCell().append(observacao);
+    campos.observacao = observacao;
+    const parseValor = valor => {
+      let texto = String(valor ?? "").replace(/R\$/g, "").replace(/\s/g, "");
+      if (texto.includes(",")) texto = texto.replace(/\./g, "").replace(",", ".");
+      const numero = Number.parseFloat(texto);
+      return Number.isFinite(numero) ? numero : 0;
+    };
+    function atualizarTotal() {
+      const vinculo = opcoes.find(v => String(v.id) === escolha.value);
+      const tarifa = Number(vinculo?.tarifa || 0);
+      const dias = Number.parseInt(campos.quantidade_dias.value || "0", 10) || 0;
+      const total = Math.max(0, tarifa * dias + parseValor(campos.valor_acrescimo.value) - parseValor(campos.valor_desconto.value));
+      totalExibido.textContent = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(total);
+    }
+    for (const campo of [campos.quantidade_dias, campos.valor_acrescimo, campos.valor_desconto]) {
+      campo.addEventListener("input", atualizarTotal);
     }
     function nomear() {
       const id = escolha.value;
@@ -113,8 +144,10 @@
       const v = opcoes.find(v => String(v.id) === escolha.value);
       if (v) pagamento.value = v.pagamento;
       nomear();
+      atualizarTotal();
     });
-    linha.atualizarOpcoes = () => preencher(escolha.value);
+    linha.atualizarOpcoes = () => { preencher(escolha.value); atualizarTotal(); };
+    atualizarTotal();
     const remover = document.createElement("button");
     remover.type = "button";
     remover.className = "btn btn-secondary";
