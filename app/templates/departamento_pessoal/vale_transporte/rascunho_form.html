@@ -41,10 +41,12 @@
         <button class="btn btn-secondary" type="button" id="adicionar-colaborador">Adicionar</button>
       </div>
       <p id="aviso-editor" role="status"></p>
+      <div class="vt-lista-scroll" role="region" aria-label="Lista de colaboradores do pedido" tabindex="0">
       <table class="table">
         <thead><tr><th>Matrícula</th><th>Colaborador</th><th>Equipe</th><th>Empresa e linha</th><th>Pagamento</th><th>Dias</th><th>Acrescentar</th><th>Descontar</th><th>Total a pagar</th><th>Observação</th><th>Ação</th></tr></thead>
         <tbody id="itens-pedido"></tbody>
       </table>
+      </div>
     </div>
     <div class="page-actions">
       <button class="btn btn-primary" name="acao" value="salvar_rascunho">Salvar alterações</button>
@@ -53,6 +55,21 @@
   </form>
 </section>
 <style>
+  .vt-lista-scroll {
+    height: min(42rem, 70vh);
+    overflow: auto;
+    scrollbar-gutter: stable;
+    border: 1px solid #d7e0eb;
+    border-radius: .5rem;
+  }
+  .vt-lista-scroll .table { margin: 0; }
+  .vt-lista-scroll .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #eef4fb;
+  }
+  .vt-lista-scroll:focus-visible { outline: 2px solid #2379d0; outline-offset: 2px; }
   .table tbody tr.vt-ferias-programada > td { background-color: #fff8df; }
   .table tbody tr.vt-ferias-em-andamento > td { background-color: #fff0eb; }
   .vt-status-ferias {
