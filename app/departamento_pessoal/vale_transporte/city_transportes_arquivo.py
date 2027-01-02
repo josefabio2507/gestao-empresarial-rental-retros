@@ -133,18 +133,18 @@ def validar_pedido_city_transportes(pedido):
                 f"{identificacao}: valor diário deve ser maior que zero."
             )
             continue
-        acrescimo = Decimal(item.valor_acrescimo or 0).quantize(Decimal("0.01"))
-        desconto = Decimal(item.valor_desconto or 0).quantize(Decimal("0.01"))
-        if acrescimo or desconto:
+        tarifa_centavos = _centavos(tarifa)
+        valor_final_centavos = _centavos(valor_item)
+        if valor_final_centavos % tarifa_centavos != 0:
             resultado.erros.append(
-                f"{identificacao}: o layout 0800 não representa acréscimos ou descontos."
+                f"{identificacao}: o valor final de R$ {valor_item:.2f} não pode ser representado exatamente "
+                f"no layout 0800 com a tarifa diária de R$ {tarifa:.2f}. "
+                "Ajuste a quantidade de dias ou o total para que o valor líquido seja um múltiplo exato da tarifa."
             )
             continue
-        valor_esperado = (tarifa * item.quantidade_dias).quantize(Decimal("0.01"))
-        if valor_item != valor_esperado:
-            resultado.erros.append(
-                f"{identificacao}: total do item diverge da tarifa multiplicada pelos dias."
-            )
+        dias_equivalentes = valor_final_centavos // tarifa_centavos
+        if dias_equivalentes <= 0:
+            resultado.itens_ignorados += 1
             continue
 
         design = somente_digitos(getattr(item, "city_design_cartao_snapshot", ""))
@@ -168,7 +168,7 @@ def validar_pedido_city_transportes(pedido):
             )
             continue
 
-        chave_operacional = (item.quantidade_dias, design, aplicacao)
+        chave_operacional = (dias_equivalentes, design, aplicacao)
         if cpf in grupos and grupos[cpf]["chave_operacional"] != chave_operacional:
             resultado.erros.append(
                 f"{identificacao}: o mesmo CPF possui dias, design ou aplicação divergentes."
@@ -178,7 +178,7 @@ def validar_pedido_city_transportes(pedido):
             cpf,
             {
                 "chave_operacional": chave_operacional,
-                "quantidade_dias": item.quantidade_dias,
+                "quantidade_dias": dias_equivalentes,
                 "valor_diario": Decimal("0.00"),
                 "nome": _nome_para_arquivo(item.nome_colaborador_snapshot),
                 "design": design,
