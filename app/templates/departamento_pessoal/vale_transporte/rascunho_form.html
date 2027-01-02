@@ -52,11 +52,27 @@
     </div>
   </form>
 </section>
+<style>
+  .table tbody tr.vt-ferias-programada > td { background-color: #fff8df; }
+  .table tbody tr.vt-ferias-em-andamento > td { background-color: #fff0eb; }
+  .vt-status-ferias {
+    display: inline-flex;
+    margin-top: .25rem;
+    padding: .15rem .45rem;
+    border-radius: 999px;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .vt-status-ferias-programada { color: #795500; background: #ffecad; }
+  .vt-status-ferias-em-andamento { color: #8b2d16; background: #ffd6c9; }
+</style>
 <script>
 (() => {
   const opcoes = {{ opcoes_vinculos|tojson }};
   const itens = {{ itens_editor|tojson }};
   const formas = {{ tipos_pagamento|tojson }};
+  const feriasPorColaborador = {{ ferias_por_colaborador|tojson }};
   const equipesPorColaborador = {
     {% for colaborador in colaboradores %}
       "{{ colaborador.id }}": {{ (colaborador.equipe.nome if colaborador.equipe else "-")|tojson }}{% if not loop.last %},{% endif %}
@@ -103,7 +119,27 @@
     linha.dataset.colaborador = item.colaborador_id;
     linha.dataset.equipe = equipesPorColaborador[item.colaborador_id] || "-";
     linha.insertCell().textContent = item.matricula;
-    linha.insertCell().textContent = item.nome;
+    const celulaNome = linha.insertCell();
+    celulaNome.textContent = item.nome;
+    const ferias = feriasPorColaborador[item.colaborador_id] || [];
+    const statusFerias = [...new Set(ferias.map(registro => registro.status))];
+    if (statusFerias.length) {
+      const emAndamento = statusFerias.includes("em_andamento");
+      linha.classList.add(emAndamento ? "vt-ferias-em-andamento" : "vt-ferias-programada");
+      const periodos = statusFerias.map(status => {
+        const registros = ferias.filter(registro => registro.status === status);
+        const rotulo = status === "em_andamento" ? "Em férias" : "Férias programadas";
+        return rotulo + ": " + registros.map(registro => registro.periodo).join(", ");
+      });
+      for (const status of statusFerias) {
+        const selo = document.createElement("span");
+        selo.className = "vt-status-ferias vt-status-ferias-" + status.replaceAll("_", "-");
+        selo.textContent = status === "em_andamento" ? "Em férias" : "Férias programadas";
+        selo.title = periodos.join(" | ");
+        selo.setAttribute("aria-label", selo.title);
+        celulaNome.append(document.createElement("br"), selo);
+      }
+    }
     linha.insertCell().textContent = equipesPorColaborador[item.colaborador_id] || "-";
     const escolha = document.createElement("select");
     escolha.name = "vinculos_ids";
